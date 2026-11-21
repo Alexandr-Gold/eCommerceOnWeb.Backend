@@ -1,5 +1,4 @@
-﻿// Persistence/Common/PostgresConstraintViolationDetector.cs
-using eCommerceOnWeb.Backend.Application.Common.Interfaces;
+﻿using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 

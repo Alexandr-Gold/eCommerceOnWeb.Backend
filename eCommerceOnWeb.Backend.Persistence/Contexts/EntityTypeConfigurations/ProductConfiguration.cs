@@ -1,4 +1,5 @@
-﻿using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
+﻿using eCommerceOnWeb.Backend.Application.Features.Products;
+using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.CategoryAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using Microsoft.EntityFrameworkCore;
@@ -24,13 +25,13 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.HasOne<Category>()
             .WithMany()
             .HasForeignKey(p => p.CategoryId)
-            .HasConstraintName("FK_products_categories_category_id")
+            .HasConstraintName(ProductConstraintNames.CategoryForeignKey)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne<Brand>()
             .WithMany()
             .HasForeignKey(p => p.BrandId)
-            .HasConstraintName("FK_products_brands_brand_id")
+            .HasConstraintName(ProductConstraintNames.BrandForeignKey)
             .OnDelete(DeleteBehavior.Restrict);
 
         // --- Базовые свойства ---
@@ -63,13 +64,13 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
 
         // --- Индексы ---
         builder.HasIndex(p => p.Sku)
-                .IsUnique()
-                .HasDatabaseName("IX_products_sku");
+       .IsUnique()
+       .HasDatabaseName(ProductConstraintNames.SkuUniqueIndex);
 
         builder.HasIndex(p => p.Gtin)
                .IsUnique()
                .HasFilter("gtin IS NOT NULL")
-               .HasDatabaseName("IX_products_gtin");
+               .HasDatabaseName(ProductConstraintNames.GtinUniqueIndex);
 
         builder.HasIndex(p => p.CategoryId);
 
@@ -146,6 +147,7 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
             img.Ignore(i => i.DomainEvents);
 
             img.HasKey(i => i.Id);
+
             img.Property(i => i.Id)
                .HasColumnName("id")
                .ValueGeneratedNever();
@@ -168,9 +170,23 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
                .HasColumnName("is_main")
                .IsRequired();
 
-            // Внешний ключ к Products
+            img.Property<Guid>("product_id")
+               .HasColumnName("product_id");
+
+            // Computed column for case-insensitive uniqueness.
+            img.Property<string>("storage_key_normalized")
+                .HasColumnName("storage_key_normalized")
+                .HasComputedColumnSql("lower(storage_key)", stored: true)
+                .IsRequired();
+            img.HasIndex("product_id", "storage_key_normalized")
+               .IsUnique()
+               .HasDatabaseName(
+                   ProductConstraintNames.ImageStorageKeyUniqueIndex);
+
             img.WithOwner()
-               .HasForeignKey("product_id");
+               .HasForeignKey("product_id")
+               .HasConstraintName(
+                   ProductConstraintNames.ImageProductForeignKey);
         });
 
         builder.Navigation(p => p.Images)
@@ -179,8 +195,11 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         // --- Конфигурация JSONB для ProductAttributes ---
         builder.Property(p => p.Attributes)
             .HasConversion(
-                v => JsonSerializer.Serialize(v, new JsonSerializerOptions()),
-                v => JsonSerializer.Deserialize<ProductAttributes>(v, new JsonSerializerOptions()) ?? ProductAttributes.Empty()
+                v => JsonSerializer.Serialize(
+                    v, new JsonSerializerOptions()),
+                v => JsonSerializer.Deserialize<ProductAttributes>(
+                    v, new JsonSerializerOptions())
+                ?? ProductAttributes.Empty()
             )
             .HasColumnName("attributes")
             .HasColumnType("jsonb");
@@ -195,5 +214,3 @@ public sealed class ProductConfiguration : IEntityTypeConfiguration<Product>
         //     .HasDatabaseName("IX_products_color");
     }
 }
-
-

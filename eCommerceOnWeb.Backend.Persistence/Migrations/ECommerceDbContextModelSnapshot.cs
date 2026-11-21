@@ -322,16 +322,27 @@ namespace eCommerceOnWeb.Backend.Persistence.Migrations
                                 .HasColumnName("storage_key");
 
                             b1.Property<Guid>("product_id")
-                                .HasColumnType("uuid");
+                                .HasColumnType("uuid")
+                                .HasColumnName("product_id");
+
+                            b1.Property<string>("storage_key_normalized")
+                                .IsRequired()
+                                .ValueGeneratedOnAddOrUpdate()
+                                .HasColumnType("text")
+                                .HasColumnName("storage_key_normalized")
+                                .HasComputedColumnSql("lower(storage_key)", true);
 
                             b1.HasKey("Id");
 
-                            b1.HasIndex("product_id");
+                            b1.HasIndex("product_id", "storage_key_normalized")
+                                .IsUnique()
+                                .HasDatabaseName("IX_product_images_product_id_storage_key_normalized");
 
                             b1.ToTable("product_images", (string)null);
 
                             b1.WithOwner()
-                                .HasForeignKey("product_id");
+                                .HasForeignKey("product_id")
+                                .HasConstraintName("FK_product_images_products_product_id");
                         });
 
                     b.Navigation("Images");
