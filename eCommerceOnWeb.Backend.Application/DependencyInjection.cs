@@ -17,8 +17,13 @@ public static class DependencyInjection
                 typeof(DependencyInjection).Assembly);
         });
 
+        // FIX: includeInternalTypes: true — иначе internal-валидаторы
+        // (например, AddProductImageValidator) не регистрируются,
+        // ValidationBehavior пропускает валидацию, и тесты ожидают
+        // ValidationException, но получают Result.Failure из handler'а.
         services.AddValidatorsFromAssembly(
-            typeof(CreateProductCommandValidator).Assembly);
+            typeof(CreateProductCommandValidator).Assembly,
+            includeInternalTypes: true);
 
         services.AddTransient(
             typeof(IPipelineBehavior<,>),

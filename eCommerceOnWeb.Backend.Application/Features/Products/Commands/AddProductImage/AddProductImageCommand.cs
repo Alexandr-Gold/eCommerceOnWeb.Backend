@@ -1,11 +1,11 @@
-﻿using MediatR;
+﻿using eCommerceOnWeb.Backend.Domain.Common;
+using MediatR;
 
-namespace eCommerceOnWeb.Backend.Application.Features.Products.Commands.GetProductDetails;
+namespace eCommerceOnWeb.Backend.Application.Features.Products.Commands.AddProductImage;
 
-public record AddProductImageCommand(
- Guid ProductId,
- string StorageKey,   // Принимаем только уникальный ключ хранилища!
- string AltText,
- int DisplayOrder,
- bool IsMain
-) : IRequest<Guid>;      // Возвращает ID созданной записи изображения
+public sealed record AddProductImageCommand(
+    Guid ProductId,
+    string StorageKey,
+    string AltText,
+    int DisplayOrder,
+    bool IsMain) : IRequest<Result<Guid>>;

@@ -37,6 +37,16 @@ public static class ProductErrors
             "Products.InvalidCreateProductRequest",
             message);
 
+    public static Error InvalidAddImageRequest(string message) =>
+    new(
+        "Products.InvalidAddImageRequest",
+        message);
+
+    public static Error ImageAlreadyExists(string storageKey) =>
+        new(
+            "Products.ImageAlreadyExists",
+            $"Изображение с StorageKey '{storageKey}' уже существует.");
+
     public static Error PersistenceError() =>
         new(
             "Products.PersistenceError",

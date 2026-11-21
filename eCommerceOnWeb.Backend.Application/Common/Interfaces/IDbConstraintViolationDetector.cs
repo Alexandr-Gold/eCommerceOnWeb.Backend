@@ -1,5 +1,4 @@
-﻿// Application/Common/Interfaces/IDbConstraintViolationDetector.cs
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 
 namespace eCommerceOnWeb.Backend.Application.Common.Interfaces;
 
