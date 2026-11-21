@@ -1,0 +1,312 @@
+﻿using eCommerceOnWeb.Backend.Application.Common.Exceptions;
+using eCommerceOnWeb.Backend.Application.Features.Products.Commands.AddProductImage;
+using eCommerceOnWeb.Backend.Application.Features.Products.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
+using eCommerceOnWeb.Backend.Domain.Common;
+using eCommerceOnWeb.Backend.Persistence.Contexts;
+using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
+using FluentAssertions;
+using MediatR;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products;
+
+[Collection(PostgresTestCollection.Name)]
+public sealed class AddProductImageCommandHandlerTests
+{
+    private readonly PostgresTestDatabaseFixture _fixture;
+
+    public AddProductImageCommandHandlerTests(PostgresTestDatabaseFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
+    [Fact]
+    public async Task AddProductImage_ShouldPersistImage_WhenProductExists()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        Guid productId = await CreateProductAsync("IMAGE-SKU-001");
+
+        const string storageKey = "products/test-main-image.jpg";
+        const string altText = "Main product image";
+
+        Guid imageId = await AddImageAsync(
+            productId,
+            storageKey,
+            altText,
+            displayOrder: 0,
+            isMain: true);
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        ECommerceDbContext context = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        Product product = await context.Products
+            .AsNoTracking()
+            .Include(p => p.Images)
+            .SingleAsync(p => p.Id == productId);
+
+        product.Images.Should().ContainSingle();
+
+        ProductImage image = product.Images.Single();
+
+        image.Id.Should().Be(imageId);
+        image.StorageKey.Should().Be(storageKey);
+        image.AltText.Should().Be(altText);
+        image.DisplayOrder.Should().Be(0);
+        image.IsMain.Should().BeTrue();
+    }
+
+    [Fact]
+    public async Task AddProductImage_ShouldReturnFailure_WhenProductDoesNotExist()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        ECommerceDbContext dbContext = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        AddProductImageCommand command = new AddProductImageCommand(
+            Guid.NewGuid(),
+            "products/missing-product-image.jpg",
+            "Missing product image",
+            0,
+            true);
+
+        Result<Guid> result = await sender.Send(command);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Products.NotFound");
+
+        (await dbContext.Products.CountAsync()).Should().Be(0);
+    }
+
+    [Fact]
+    public async Task AddProductImage_ShouldResetPreviousMainImage_WhenNewImageIsMain()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        Guid productId = await CreateProductAsync("IMAGE-SKU-002");
+
+        Guid firstImageId = await AddImageAsync(
+            productId,
+            "products/first-image.jpg",
+            "First image",
+            displayOrder: 0,
+            isMain: true);
+
+        Guid secondImageId = await AddImageAsync(
+            productId,
+            "products/second-image.jpg",
+            "Second image",
+            displayOrder: 1,
+            isMain: true);
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        ECommerceDbContext context = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        Product product = await context.Products
+            .AsNoTracking()
+            .Include(p => p.Images)
+            .SingleAsync(p => p.Id == productId);
+
+        product.Images.Should().HaveCount(2);
+
+        ProductImage firstImage = product.Images.Single(i => i.Id == firstImageId);
+        ProductImage secondImage = product.Images.Single(i => i.Id == secondImageId);
+
+        firstImage.IsMain.Should().BeFalse();
+        secondImage.IsMain.Should().BeTrue();
+        product.Images.Count(i => i.IsMain).Should().Be(1);
+    }
+
+    [Fact]
+    public async Task AddProductImage_ShouldPersistOnlyOneRow_WhenTwoRequestsUseSameStorageKeyConcurrently()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        Guid productId = await CreateProductAsync("IMAGE-SKU-003");
+
+        await using AsyncServiceScope scope1 = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope2 = _fixture.ServiceProvider.CreateScope();
+
+        ISender sender1 = scope1.ServiceProvider.GetRequiredService<ISender>();
+        ISender sender2 = scope2.ServiceProvider.GetRequiredService<ISender>();
+
+        SaveChangesTestBarrier barrier = scope1.ServiceProvider.GetRequiredService<SaveChangesTestBarrier>();
+
+        const string storageKeyLower = "products/race-image.webp";
+        const string storageKeyUpper = "PRODUCTS/RACE-IMAGE.WEBP";
+
+        barrier.Arm(participantCount: 2);
+
+        try
+        {
+            Task<Result<Guid>> task1 = sender1.Send(
+                new AddProductImageCommand(
+                    productId,
+                    storageKeyLower,
+                    "Race image 1",
+                    0,
+                    true));
+
+            Task<Result<Guid>> task2 = sender2.Send(
+                new AddProductImageCommand(
+                    productId,
+                    storageKeyUpper,
+                    "Race image 2",
+                    0,
+                    true));
+
+            Result<Guid>[] results = await Task.WhenAll(task1, task2);
+
+            results.Count(x => x.IsSuccess).Should().Be(1);
+            results.Count(x => x.IsFailure).Should().Be(1);
+
+            results.Single(x => x.IsFailure)
+                .Error.Code.Should()
+                .Be("Products.ImageAlreadyExists");
+        }
+        finally
+        {
+            barrier.Disarm();
+        }
+
+        await using AsyncServiceScope verifyScope = _fixture.ServiceProvider.CreateScope();
+        ECommerceDbContext verifyContext = verifyScope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        Product product = await verifyContext.Products
+            .AsNoTracking()
+            .Include(p => p.Images)
+            .SingleAsync(p => p.Id == productId);
+
+        product.Images.Should().ContainSingle();
+
+        product.Images.Single().StorageKey
+            .Should()
+            .Match(s => s.Equals(storageKeyLower, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task AddProductImage_ShouldMaintainSortOrder_AfterMultipleAdds()
+    {
+        await _fixture.ResetDatabaseAsync();
+        Guid productId = await CreateProductAsync("IMG-SORT-001");
+
+        // Добавляем в неправильном порядке
+        await AddImageAsync(productId, "products/c.webp", "C", displayOrder: 3);
+        await AddImageAsync(productId, "products/a.webp", "A", displayOrder: 1);
+        await AddImageAsync(productId, "products/b.webp", "B", displayOrder: 2);
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        ECommerceDbContext db = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+        Product product = await db.Products.AsNoTracking().Include(p => p.Images)
+            .SingleAsync(p => p.Id == productId);
+
+        product.Images.Select(i => i.DisplayOrder)
+            .Should().ContainInOrder(1, 2, 3);
+    }
+
+    [Fact]
+    public async Task AddProductImage_ShouldSetAsMain_WhenFirstImageAndIsMainFalse()
+    {
+        await _fixture.ResetDatabaseAsync();
+        Guid productId = await CreateProductAsync("IMG-FIRST-001");
+
+        // IsMain = false, но count == 0 → должно стать main
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        Result<Guid> result = await sender.Send(new AddProductImageCommand(
+            productId, "products/first.webp", "First", 0, IsMain: false));
+
+        result.IsSuccess.Should().BeTrue();
+
+        await using AsyncServiceScope verify = _fixture.ServiceProvider.CreateScope();
+        ECommerceDbContext db = verify.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        // FIX: ProductImage — owned entity (OwnsMany). Доступ только через
+        // owning aggregate (Product.Images), а не db.Set<ProductImage>().
+        Product product = await db.Products
+            .AsNoTracking()
+            .Include(p => p.Images)
+            .SingleAsync(p => p.Id == productId);
+
+        ProductImage image = product.Images.Single(i => i.Id == result.Value);
+
+        image.IsMain.Should().BeTrue(
+            "первая картинка автоматически становится main (инвариант галереи)");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task AddProductImage_ShouldThrowValidationException_WhenStorageKeyEmpty(string key)
+    {
+        await _fixture.ResetDatabaseAsync();
+        Guid productId = await CreateProductAsync("IMG-VAL-001");
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        Func<Task<Result<Guid>>> act = async () => await sender.Send(new AddProductImageCommand(
+            productId, key, "Alt", 0, false));
+
+        await act.Should().ThrowAsync<ValidationException>();
+    }
+
+    private async Task<Guid> CreateProductAsync(string sku)
+    {
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        CreateProductCommand command = new(
+            Name: "Test Electronics Product",
+            Description: "Product for image integration tests",
+            Sku: sku,
+            Gtin: null,
+            ModelNumber: "IMAGE-TEST-001",
+            PriceAmount: 999.99m,
+            PriceCurrency: "USD",
+            CategoryId: _fixture.SeedData.CategoryId,
+            BrandId: _fixture.SeedData.BrandId,
+            WarrantyMonths: 12,
+            DimWidthCm: 10m,
+            DimHeightCm: 20m,
+            DimDepthCm: 5m,
+            DimWeightKg: 1.5m,
+            InitialStock: 10,
+            Attributes: Array.Empty<ProductAttributeDto>());
+
+        Result<Guid> result = await sender.Send(command);
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeEmpty();
+
+        return result.Value;
+    }
+
+    private async Task<Guid> AddImageAsync(
+        Guid productId,
+        string storageKey,
+        string altText,
+        int displayOrder,
+        bool isMain = false)
+    {
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        Result<Guid> result = await sender.Send(
+            new AddProductImageCommand(
+                productId,
+                storageKey,
+                altText,
+                displayOrder,
+                isMain));
+
+        result.IsSuccess.Should().BeTrue();
+        result.Value.Should().NotBeEmpty();
+
+        return result.Value;
+    }
+}
