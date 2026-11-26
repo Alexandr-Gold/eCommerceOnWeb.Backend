@@ -21,28 +21,28 @@ public static class ProductImageSeeder
             "APL-IP16PRO-256",
             "products/apple-iphone16/front-back-desert.jpg",
             "Apple iPhone 16 Pro Desert",
-            1,
+            0,
             true),
 
         new(
             "APL-IP16PRO-256",
             "products/apple-iphone16/back-desert.jpg",
             "Apple iPhone 16 Pro Back Desert",
-            2,
+            1,
             false),
 
         new(
             "SAM-S25ULTRA-512",
             "products/samsung-g-s25-ultra/front-back-titanium-black.jpg",
             "Samsung Galaxy S25 Ultra Titanium Black",
-            1,
+            0,
             true),
 
         new(
             "SAM-S25ULTRA-512",
             "products/samsung-g-s25-ultra/back-titanium-black.jpg",
             "Samsung Galaxy S25 Ultra Back",
-            2,
+            1,
             false)
     };
 
