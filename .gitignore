@@ -365,3 +365,6 @@ FodyWeavers.xsd
 # Локальные файлы с секретами и переменными окружения
 .env
 appsettings.Development.json
+
+# Garage credentials
+/garage.toml

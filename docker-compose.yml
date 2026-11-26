@@ -1,15 +1,13 @@
-﻿version: '3.8'
-
-services:
+﻿services:
   postgres_db:
     image: postgres:16-alpine
     container_name: ecommerce_postgres
     environment:
-      POSTGRES_USER: db_admin
-      POSTGRES_PASSWORD: SuperSecurePassword123!
-      POSTGRES_DB: ecommerce_db
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -20,7 +18,7 @@ services:
     image: redis:7-alpine
     container_name: ecommerce_redis
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     restart: unless-stopped
     mem_limit: 256m
     mem_reservation: 128m
@@ -29,51 +27,36 @@ services:
     image: dpage/pgadmin4
     container_name: ecommerce_pgadmin
     environment:
-      PGADMIN_DEFAULT_EMAIL: admin@ecommerce.com
-      PGADMIN_DEFAULT_PASSWORD: AdminPassword123!
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_DEFAULT_EMAIL}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_DEFAULT_PASSWORD}
     ports:
-      - "5050:80"
+      - "${PGADMIN_PORT:-5050}:80"
     depends_on:
       - postgres_db
     restart: unless-stopped
     mem_limit: 256m
     mem_reservation: 128m
 
-  minio_s3:
-    image: minio/minio:latest
-    container_name: ecommerce_minio
-    ports:
-      - "9000:9000" 
-      - "9001:9001" 
+  garage_s3:
+    image: dxflrs/garage:v2.3.0
+    container_name: ecommerce_garage
+    command: /garage server --single-node --default-bucket
     environment:
-      MINIO_ROOT_USER: s3_admin
-      MINIO_ROOT_PASSWORD: SuperSecureS3Password123!
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET_NAME}
+    ports:
+      - "${S3_API_PORT:-3900}:3900"
+      - "${S3_WEB_PORT:-3902}:3902"     
     volumes:
-      - minio_data:/data
-    command: server /data --console-address ":9001"
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 5s
-      timeout: 5s
-      retries: 3
+      - ./garage.toml:/etc/garage.toml:ro
+      - garage_meta:/var/lib/garage/meta
+      - garage_data:/var/lib/garage/data
     restart: unless-stopped
-    mem_limit: 256m
-    mem_reservation: 128m
-
-  minio_init:
-    image: minio/mc:latest
-    container_name: ecommerce_minio_init
-    depends_on:
-      minio_s3:
-        condition: service_healthy
-    entrypoint: >
-      /bin/sh -c "
-      mc alias set myminio http://minio_s3:9000 s3_admin SuperSecureS3Password123!;
-      mc mb --ignore-existing myminio/ecommerce-bucket;
-      mc anonymous set download myminio/ecommerce-bucket;
-      exit 0;
-      "
+    mem_limit: 512m
+    mem_reservation: 256m
 
 volumes:
   postgres_data:
-  minio_data:
+  garage_meta:
+  garage_data:
