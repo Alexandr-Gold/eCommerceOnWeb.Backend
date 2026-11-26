@@ -40,7 +40,7 @@ public sealed class GetProductDetailsQueryHandler : IRequestHandler<GetProductDe
             .OrderBy(img => img.DisplayOrder)
             .Select(img => new ProductImageDto(
                 img.Id,
-                _storageService.GetAbsoluteUrl(img.StorageKey),
+                _storageService.GetPublicUrl(img.StorageKey),
                 img.StorageKey,
                 img.AltText ?? string.Empty,
                 img.DisplayOrder,

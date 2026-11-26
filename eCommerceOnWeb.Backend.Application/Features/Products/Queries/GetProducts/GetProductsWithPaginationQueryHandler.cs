@@ -7,7 +7,8 @@ using MediatR;
 namespace eCommerceOnWeb.Backend.Application.Features.Products.Queries.GetProducts;
 
 public sealed class GetProductsWithPaginationQueryHandler
- : IRequestHandler<GetProductsWithPaginationQuery, PaginatedList<ProductDto>>
+ : IRequestHandler<GetProductsWithPaginationQuery,
+     PaginatedList<ProductDto>>
 {
     private readonly IReadRepository<Product> _product;
     private readonly IStorageService _storageService;
@@ -32,7 +33,8 @@ public sealed class GetProductsWithPaginationQueryHandler
             searchTerm: request.SearchTerm,
             isPagingEnabled: false); // Сработают только блоки Where, без Skip и Take
 
-        int totalCount = await _product.CountAsync(countSpec, cancellationToken);
+        int totalCount = await _product.CountAsync(countSpec,
+            cancellationToken);
 
         // 2. Получаем конкретную страницу данных (пагинация включена по умолчанию)
         ProductFilterSpec filterSpec = new ProductFilterSpec(
@@ -42,28 +44,37 @@ public sealed class GetProductsWithPaginationQueryHandler
             pageIndex: request.PageIndex,
             pageSize: request.PageSize);
 
-        List<Product> products = await _product.ListAsync(filterSpec, cancellationToken);
+        List<Product> products = await _product.ListAsync(filterSpec,
+            cancellationToken);
 
         // 3. Маппим доменные объекты в DTO 
-        List<ProductDto> productDtos = products.Select(p => new ProductDto(
-            p.Id,
-            p.Name,
-            p.Sku,
-            p.Price.Amount,
-            p.Price.Currency,
-            p.StockQuantity,
-            p.CategoryId,
-            p.BrandId,
-            _storageService.GetAbsoluteUrl(
-                p.Images
-                    .FirstOrDefault(i => i.IsMain)?
-                    .StorageKey ?? string.Empty)
-            )).ToList();
+        List<ProductDto> productDtos = products.Select(p =>
+        {
+            string? mainImageKey = p.Images.FirstOrDefault(i => i.IsMain)
+            ?.StorageKey;
+
+            string? mainImageUrl = string.IsNullOrWhiteSpace(mainImageKey)
+                ? null
+                : _storageService.GetPublicUrl(mainImageKey);
+
+            return new ProductDto(
+                p.Id,
+                p.Name,
+                p.Sku,
+                p.Price.Amount,
+                p.Price.Currency,
+                p.StockQuantity,
+                p.CategoryId,
+                p.BrandId,
+                mainImageUrl);
+        }).ToList();
 
         // 4. Расчет метаданных пагинации
-        int totalPages = (int)Math.Ceiling(totalCount / (double)request.PageSize);
+        int totalPages = (int)Math.Ceiling(totalCount / (double)request
+            .PageSize);
         totalPages = totalPages == 0 ? 1 : totalPages;
 
-        return new PaginatedList<ProductDto>(productDtos, request.PageIndex, totalPages, totalCount);
+        return new PaginatedList<ProductDto>(productDtos,
+            request.PageIndex, totalPages, totalCount);
     }
 }
