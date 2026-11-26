@@ -12,10 +12,13 @@ public sealed class ProductFilterSpec : Specification<Product>
         string? searchTerm,
         int pageIndex = 1,
         int pageSize = 10,
-        bool isPagingEnabled = true) // ДОБАВЛЕН Параметр по умолчанию
+        bool isPagingEnabled = true)
     {
+        Query.AsNoTracking();
 
-        // 1. Фильтрация по Категории и Бренду
+        // Только витринные товары
+        Query.Where(p => p.Status == ProductStatus.Active);
+
         if (categoryId.HasValue && categoryId != Guid.Empty)
         {
             Query.Where(p => p.CategoryId == categoryId.Value);
@@ -26,31 +29,21 @@ public sealed class ProductFilterSpec : Specification<Product>
             Query.Where(p => p.BrandId == brandId.Value);
         }
 
-        // 2. Текстовый поиск по имени или SKU
         if (!string.IsNullOrWhiteSpace(searchTerm))
         {
             string search = searchTerm.Trim();
 
             Query.Where(p =>
-                  EF.Functions.ILike(
-                      p.Name,
-                      $"%{search}%")
-                  ||
-                  EF.Functions.ILike(
-                      p.Sku,
-                      $"%{search}%"));
+                EF.Functions.ILike(p.Name, $"%{search}%") ||
+                EF.Functions.ILike(p.Sku, $"%{search}%"));
         }
 
-        // связанные данные
         Query.Include(p => p.Images);
 
-        // Применяем сортировку и пагинацию, только если флаг включен
         if (isPagingEnabled)
         {
-            // 3. Упорядочивание
             Query.OrderBy(p => p.Name);
 
-            // 4. Постраничный вывод
             Query
                 .Skip((pageIndex - 1) * pageSize)
                 .Take(pageSize);
