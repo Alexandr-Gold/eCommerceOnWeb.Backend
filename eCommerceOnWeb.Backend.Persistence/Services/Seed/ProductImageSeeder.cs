@@ -46,6 +46,7 @@ public static class ProductImageSeeder
             false)
     };
 
+
     public static async Task SeedAsync(
         ECommerceDbContext context,
         ILogger logger,
@@ -69,20 +70,41 @@ public static class ProductImageSeeder
                 continue;
             }
 
-            bool imageExists = product.Images.Any(i =>
-                i.StorageKey.Equals(
-                    imageData.StorageKey,
-                    StringComparison.OrdinalIgnoreCase));
+
+            ProductImage? existingImage = product.Images
+                .FirstOrDefault(i =>
+                    i.StorageKey.Equals(
+                        imageData.StorageKey,
+                        StringComparison.OrdinalIgnoreCase));
 
 
-            if (imageExists)
+            if (existingImage is not null)
             {
-                logger.LogInformation(
-                    "Image {StorageKey} already exists. Skipped.",
-                    imageData.StorageKey);
+                bool detailsChanged =
+                    existingImage.DisplayOrder != imageData.DisplayOrder ||
+                    existingImage.AltText != imageData.AltText;
+
+                if (detailsChanged)
+                {
+                    existingImage.UpdateDetails(
+                        imageData.AltText,
+                        imageData.DisplayOrder);
+
+                    logger.LogInformation(
+                        "Image {StorageKey} metadata updated for product {Sku}.",
+                        imageData.StorageKey,
+                        imageData.ProductSku);
+                }
+                else
+                {
+                    logger.LogInformation(
+                        "Image {StorageKey} already up to date. Skipped.",
+                        imageData.StorageKey);
+                }
 
                 continue;
             }
+
 
             product.AddImage(
                 imageData.StorageKey,
@@ -96,6 +118,7 @@ public static class ProductImageSeeder
                 imageData.StorageKey,
                 imageData.ProductSku);
         }
+
 
         if (context.ChangeTracker.HasChanges())
         {

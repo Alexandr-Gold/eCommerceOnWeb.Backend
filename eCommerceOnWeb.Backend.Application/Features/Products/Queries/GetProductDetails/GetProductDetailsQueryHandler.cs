@@ -41,7 +41,6 @@ public sealed class GetProductDetailsQueryHandler : IRequestHandler<GetProductDe
             .Select(img => new ProductImageDto(
                 img.Id,
                 _storageService.GetPublicUrl(img.StorageKey),
-                img.StorageKey,
                 img.AltText ?? string.Empty,
                 img.DisplayOrder,
                 img.IsMain
@@ -57,12 +56,12 @@ public sealed class GetProductDetailsQueryHandler : IRequestHandler<GetProductDe
             product.Name,
             product.Sku,
             product.Price.Amount,
-            product.Price.Currency ?? "RUB",
+            product.Price.Currency,
             product.StockQuantity,
             product.Description,
+            product.WarrantyMonths,
             product.CategoryId,
             product.BrandId,
-            product.Status,
             imagesDto,
             attributes
         );

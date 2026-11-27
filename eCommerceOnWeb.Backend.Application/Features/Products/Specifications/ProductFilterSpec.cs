@@ -16,8 +16,8 @@ public sealed class ProductFilterSpec : Specification<Product>
     {
         Query.AsNoTracking();
 
-        // Только витринные товары
-        Query.Where(p => p.Status == ProductStatus.Active);
+        // Только витринные товары. Пока с ProductStatus.Draft
+        //Query.Where(p => p.Status == ProductStatus.Active);
 
         if (categoryId.HasValue && categoryId != Guid.Empty)
         {
@@ -40,10 +40,12 @@ public sealed class ProductFilterSpec : Specification<Product>
 
         Query.Include(p => p.Images);
 
+        Query
+            .OrderBy(p => p.Name)
+            .ThenBy(p => p.Id);
+
         if (isPagingEnabled)
         {
-            Query.OrderBy(p => p.Name);
-
             Query
                 .Skip((pageIndex - 1) * pageSize)
                 .Take(pageSize);

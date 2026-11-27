@@ -1,6 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
-
-namespace eCommerceOnWeb.Backend.Application.Features.Products.Queries.GetProductDetails;
+﻿namespace eCommerceOnWeb.Backend.Application.Features.Products.Queries.GetProductDetails;
 
 // Главное DTO ответа
 public record ProductDetailsDto(
@@ -11,9 +9,9 @@ decimal PriceAmount,
 string PriceCurrency,
 int StockQuantity,
 string Description,
+int WarrantyMonths,
 Guid CategoryId,
 Guid BrandId,
-ProductStatus Status,
 IReadOnlyCollection<ProductImageDto> Images,
 IReadOnlyDictionary<string, object> Attributes
 );

@@ -5,8 +5,6 @@ namespace eCommerceOnWeb.Backend.Application.Features.Products.Queries.GetProduc
 internal sealed class GetProductsWithPaginationQueryValidator
     : AbstractValidator<GetProductsWithPaginationQuery>
 {
-    private const int MaxPageSize = 100;
-
     public GetProductsWithPaginationQueryValidator()
     {
         RuleFor(x => x.PageIndex)
@@ -14,8 +12,8 @@ internal sealed class GetProductsWithPaginationQueryValidator
             .WithMessage("Номер страницы должен быть больше нуля.");
 
         RuleFor(x => x.PageSize)
-            .InclusiveBetween(1, MaxPageSize)
-            .WithMessage($"Размер страницы должен быть от 1 до {MaxPageSize}.");
+            .InclusiveBetween(1, 100)
+            .WithMessage($"Размер страницы должен быть от 1 до {100}.");
 
         RuleFor(x => x.CategoryId)
             .Must(id => id is null || id != Guid.Empty)

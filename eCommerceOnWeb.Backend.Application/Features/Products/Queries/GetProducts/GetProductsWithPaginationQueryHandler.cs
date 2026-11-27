@@ -47,27 +47,17 @@ public sealed class GetProductsWithPaginationQueryHandler
         List<Product> products = await _product.ListAsync(filterSpec,
             cancellationToken);
 
-        // 3. Маппим доменные объекты в DTO 
-        List<ProductDto> productDtos = products.Select(p =>
-        {
-            string? mainImageKey = p.Images.FirstOrDefault(i => i.IsMain)
-            ?.StorageKey;
-
-            string? mainImageUrl = string.IsNullOrWhiteSpace(mainImageKey)
-                ? null
-                : _storageService.GetPublicUrl(mainImageKey);
-
-            return new ProductDto(
-                p.Id,
-                p.Name,
-                p.Sku,
-                p.Price.Amount,
-                p.Price.Currency,
-                p.StockQuantity,
-                p.CategoryId,
-                p.BrandId,
-                mainImageUrl);
-        }).ToList();
+        List<ProductDto> productDtos = products.Select(p => new ProductDto(
+         p.Id,
+         p.Name,
+         p.Sku,
+         p.Price.Amount,
+         p.Price.Currency,
+         p.StockQuantity,
+         p.CategoryId,
+         p.BrandId,
+         GetMainImageUrl(p)))
+         .ToList();
 
         // 4. Расчет метаданных пагинации
         int totalPages = (int)Math.Ceiling(totalCount / (double)request
@@ -76,5 +66,16 @@ public sealed class GetProductsWithPaginationQueryHandler
 
         return new PaginatedList<ProductDto>(productDtos,
             request.PageIndex, totalPages, totalCount);
+    }
+
+    private string? GetMainImageUrl(Product product)
+    {
+        string? storageKey = product.Images
+            .FirstOrDefault(i => i.IsMain)?
+            .StorageKey;
+
+        return storageKey is null
+            ? null
+            : _storageService.GetPublicUrl(storageKey);
     }
 }
