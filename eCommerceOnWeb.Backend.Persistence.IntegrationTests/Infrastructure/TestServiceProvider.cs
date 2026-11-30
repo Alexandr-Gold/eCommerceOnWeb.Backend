@@ -3,6 +3,7 @@ using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
@@ -13,7 +14,7 @@ internal sealed class TestServiceProvider : IAsyncDisposable
 
     public TestServiceProvider(IConfiguration configuration)
     {
-        ServiceCollection services = new ServiceCollection();
+        ServiceCollection services = new();
 
         services.AddLogging(builder =>
         {
@@ -22,14 +23,16 @@ internal sealed class TestServiceProvider : IAsyncDisposable
 
         services.AddSingleton(configuration);
 
-        services.AddSingleton<IStorageService, TestStorageService>();
-
         services.AddSingleton<SaveChangesTestBarrier>();
 
         services.AddScoped<IInterceptor, SaveChangesTestBarrierInterceptor>();
 
         services.AddApplication();
         services.AddPersistence(configuration);
+
+        // Заменяем production StorageService тестовой реализацией.
+        services.RemoveAll<IStorageService>();
+        services.AddScoped<IStorageService, TestStorageService>();
 
         _root = services.BuildServiceProvider(new ServiceProviderOptions
         {
@@ -38,7 +41,7 @@ internal sealed class TestServiceProvider : IAsyncDisposable
         });
     }
 
-    public AsyncServiceScope CreateScope() => _root.CreateAsyncScope();
+    public AsyncServiceScope CreateAsyncScope() => _root.CreateAsyncScope();
 
     public ValueTask DisposeAsync() => _root.DisposeAsync();
 }

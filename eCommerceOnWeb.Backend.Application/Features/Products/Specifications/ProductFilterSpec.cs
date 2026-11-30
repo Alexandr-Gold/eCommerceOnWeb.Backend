@@ -17,7 +17,7 @@ public sealed class ProductFilterSpec : Specification<Product>
         Query.AsNoTracking();
 
         // Только витринные товары. Пока с ProductStatus.Draft
-        //Query.Where(p => p.Status == ProductStatus.Active);
+        Query.Where(p => p.Status == ProductStatus.Active);
 
         if (categoryId.HasValue && categoryId != Guid.Empty)
         {

@@ -1,0 +1,148 @@
+﻿using eCommerceOnWeb.Backend.Application.Features.Products.Queries.GetProducts;
+using eCommerceOnWeb.Backend.Persistence.Contexts;
+using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
+using FluentAssertions;
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products;
+[Collection(PostgresTestCollection.Name)]
+public sealed class GetProductsWithPaginationQueryHandlerTests
+{
+    private readonly PostgresTestDatabaseFixture _fixture;
+
+    public GetProductsWithPaginationQueryHandlerTests(
+        PostgresTestDatabaseFixture fixture)
+    {
+        _fixture = fixture;
+    }
+
+    [Fact]
+    public async Task Should_Return_Only_Active_Products()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope =
+            _fixture.ServiceProvider.CreateAsyncScope();
+
+        ECommerceDbContext db = scope.ServiceProvider
+            .GetRequiredService<ECommerceDbContext>();
+
+        ISender sender = scope.ServiceProvider
+            .GetRequiredService<ISender>();
+
+        await ProductTestDatabaseHelper.SetActiveAsync(
+            db,
+            "APL-IP16PRO-256",
+            "SAM-S25ULTRA-512");
+
+        PaginatedList<ProductDto> result = await sender.Send(
+            new GetProductsWithPaginationQuery(
+                CategoryId: null,
+                BrandId: null,
+                SearchTerm: null,
+                PageIndex: 1,
+                PageSize: 10));
+
+        result.TotalCount.Should().Be(2);
+        result.TotalPages.Should().Be(1);
+        result.Items.Should().HaveCount(2);
+
+        result.Items.Select(x => x.Sku)
+            .Should()
+            .BeEquivalentTo(
+                "APL-IP16PRO-256",
+                "SAM-S25ULTRA-512");
+    }
+
+    [Fact]
+    public async Task Should_Map_MainImageUrls_For_Products()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope =
+            _fixture.ServiceProvider.CreateAsyncScope();
+
+        ECommerceDbContext db =
+            scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        ISender sender =
+            scope.ServiceProvider.GetRequiredService<ISender>();
+
+        await ProductTestDatabaseHelper.SetAllActiveAsync(db);
+
+        PaginatedList<ProductDto> result = await sender.Send(
+            new GetProductsWithPaginationQuery(
+                CategoryId: null,
+                BrandId: null,
+                SearchTerm: null,
+                PageIndex: 1,
+                PageSize: 10));
+
+        result.Items.Should().HaveCount(4);
+
+        ProductDto apple = result.Items.Single(
+            x => x.Sku == "APL-IP16PRO-256");
+
+        apple.MainImageUrl.Should().Be(
+            "https://test.local/test/products/apple/main.jpg");
+
+        ProductDto samsung = result.Items.Single(
+            x => x.Sku == "SAM-S25ULTRA-512");
+
+        samsung.MainImageUrl.Should().Be(
+            "https://test.local/test/products/samsung/main.jpg");
+
+        ProductDto sony = result.Items.Single(
+            x => x.Sku == "SONY-XPERIA1VII-512");
+
+        sony.MainImageUrl.Should().Be(
+            "https://test.local/test/products/sony/gallery.jpg");
+
+        ProductDto testAttributes = result.Items.Single(
+            x => x.Sku == "TEST-ATTR-001");
+
+        testAttributes.MainImageUrl.Should().Be(
+            "https://test.local/test/products/test-attributes/gallery.jpg");
+    }
+
+    [Fact]
+    public async Task Should_Return_Correct_Pagination_Metadata_And_Second_Page()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope =
+            _fixture.ServiceProvider.CreateAsyncScope();
+
+        ECommerceDbContext db = scope.ServiceProvider
+            .GetRequiredService<ECommerceDbContext>();
+
+        ISender sender = scope.ServiceProvider
+            .GetRequiredService<ISender>();
+
+        await ProductTestDatabaseHelper.SetAllActiveAsync(db);
+
+        PaginatedList<ProductDto> result = await sender.Send(
+            new GetProductsWithPaginationQuery(
+                CategoryId: null,
+                BrandId: null,
+                SearchTerm: null,
+                PageIndex: 2,
+                PageSize: 2));
+
+        result.PageIndex.Should().Be(2);
+        result.TotalCount.Should().Be(4);
+        result.TotalPages.Should().Be(2);
+
+        result.HasPreviousPage.Should().BeTrue();
+        result.HasNextPage.Should().BeFalse();
+
+        result.Items.Should().HaveCount(2);
+
+        result.Items.Select(x => x.Sku)
+            .Should()
+            .Equal(
+                "SONY-XPERIA1VII-512",
+                "TEST-ATTR-001");
+    }
+}

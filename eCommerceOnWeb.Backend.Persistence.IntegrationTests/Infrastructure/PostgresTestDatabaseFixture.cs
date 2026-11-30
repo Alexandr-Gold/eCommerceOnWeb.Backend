@@ -68,7 +68,7 @@ public sealed class PostgresTestDatabaseFixture : IAsyncLifetime
 
     private async Task MigrateDatabaseAsync()
     {
-        await using AsyncServiceScope scope = ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = ServiceProvider.CreateAsyncScope();
         ECommerceDbContext context = scope.ServiceProvider
             .GetRequiredService<ECommerceDbContext>();
 
@@ -77,7 +77,7 @@ public sealed class PostgresTestDatabaseFixture : IAsyncLifetime
 
     private async Task<TestSeedData> SeedDatabaseAsync()
     {
-        await using AsyncServiceScope scope = ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = ServiceProvider.CreateAsyncScope();
         ECommerceDbContext context = scope.ServiceProvider
             .GetRequiredService<ECommerceDbContext>();
 

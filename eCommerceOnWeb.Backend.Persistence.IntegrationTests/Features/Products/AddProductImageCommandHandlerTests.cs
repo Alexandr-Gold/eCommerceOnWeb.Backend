@@ -39,7 +39,7 @@ public sealed class AddProductImageCommandHandlerTests
             displayOrder: 0,
             isMain: true);
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ECommerceDbContext context = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
         Product product = await context.Products
@@ -63,12 +63,20 @@ public sealed class AddProductImageCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope =
+            _fixture.ServiceProvider.CreateAsyncScope();
+
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
-        ECommerceDbContext dbContext = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        ECommerceDbContext dbContext =
+            scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        int productsBefore = await dbContext.Products.CountAsync();
+
+        Guid missingProductId = Guid.NewGuid();
 
         AddProductImageCommand command = new AddProductImageCommand(
-            Guid.NewGuid(),
+            missingProductId,
             "products/missing-product-image.jpg",
             "Missing product image",
             0,
@@ -79,7 +87,12 @@ public sealed class AddProductImageCommandHandlerTests
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("Products.NotFound");
 
-        (await dbContext.Products.CountAsync()).Should().Be(0);
+        int productsAfter = await dbContext.Products.CountAsync();
+
+        productsAfter.Should().Be(productsBefore);
+
+        (await dbContext.Products.AnyAsync(
+            p => p.Id == missingProductId)).Should().BeFalse();
     }
 
     [Fact]
@@ -103,7 +116,7 @@ public sealed class AddProductImageCommandHandlerTests
             displayOrder: 1,
             isMain: true);
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ECommerceDbContext context = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
         Product product = await context.Products
@@ -128,8 +141,8 @@ public sealed class AddProductImageCommandHandlerTests
 
         Guid productId = await CreateProductAsync("IMAGE-SKU-003");
 
-        await using AsyncServiceScope scope1 = _fixture.ServiceProvider.CreateScope();
-        await using AsyncServiceScope scope2 = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope1 = _fixture.ServiceProvider.CreateAsyncScope();
+        await using AsyncServiceScope scope2 = _fixture.ServiceProvider.CreateAsyncScope();
 
         ISender sender1 = scope1.ServiceProvider.GetRequiredService<ISender>();
         ISender sender2 = scope2.ServiceProvider.GetRequiredService<ISender>();
@@ -173,7 +186,7 @@ public sealed class AddProductImageCommandHandlerTests
             barrier.Disarm();
         }
 
-        await using AsyncServiceScope verifyScope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope verifyScope = _fixture.ServiceProvider.CreateAsyncScope();
         ECommerceDbContext verifyContext = verifyScope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
         Product product = await verifyContext.Products
@@ -189,23 +202,36 @@ public sealed class AddProductImageCommandHandlerTests
     }
 
     [Fact]
-    public async Task AddProductImage_ShouldMaintainSortOrder_AfterMultipleAdds()
+    public async Task AddProductImage_ShouldPersistDisplayOrder_AfterMultipleAdds()
     {
         await _fixture.ResetDatabaseAsync();
+
         Guid productId = await CreateProductAsync("IMG-SORT-001");
 
-        // Добавляем в неправильном порядке
         await AddImageAsync(productId, "products/c.webp", "C", displayOrder: 3);
         await AddImageAsync(productId, "products/a.webp", "A", displayOrder: 1);
         await AddImageAsync(productId, "products/b.webp", "B", displayOrder: 2);
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
-        ECommerceDbContext db = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
-        Product product = await db.Products.AsNoTracking().Include(p => p.Images)
+        await using AsyncServiceScope scope =
+            _fixture.ServiceProvider.CreateAsyncScope();
+
+        ECommerceDbContext db =
+            scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        Product product = await db.Products
+            .AsNoTracking()
+            .Include(p => p.Images)
             .SingleAsync(p => p.Id == productId);
 
-        product.Images.Select(i => i.DisplayOrder)
-            .Should().ContainInOrder(1, 2, 3);
+        product.Images
+            .Select(i => new { i.StorageKey, i.DisplayOrder })
+            .Should()
+            .BeEquivalentTo(
+            [
+                new { StorageKey = "products/c.webp", DisplayOrder = 3 },
+            new { StorageKey = "products/a.webp", DisplayOrder = 1 },
+            new { StorageKey = "products/b.webp", DisplayOrder = 2 }
+            ]);
     }
 
     [Fact]
@@ -215,14 +241,14 @@ public sealed class AddProductImageCommandHandlerTests
         Guid productId = await CreateProductAsync("IMG-FIRST-001");
 
         // IsMain = false, но count == 0 → должно стать main
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
         Result<Guid> result = await sender.Send(new AddProductImageCommand(
             productId, "products/first.webp", "First", 0, IsMain: false));
 
         result.IsSuccess.Should().BeTrue();
 
-        await using AsyncServiceScope verify = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope verify = _fixture.ServiceProvider.CreateAsyncScope();
         ECommerceDbContext db = verify.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
         // FIX: ProductImage — owned entity (OwnsMany). Доступ только через
@@ -246,7 +272,7 @@ public sealed class AddProductImageCommandHandlerTests
         await _fixture.ResetDatabaseAsync();
         Guid productId = await CreateProductAsync("IMG-VAL-001");
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
         Func<Task<Result<Guid>>> act = async () => await sender.Send(new AddProductImageCommand(
@@ -257,7 +283,7 @@ public sealed class AddProductImageCommandHandlerTests
 
     private async Task<Guid> CreateProductAsync(string sku)
     {
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
         CreateProductCommand command = new(
@@ -293,7 +319,7 @@ public sealed class AddProductImageCommandHandlerTests
         int displayOrder,
         bool isMain = false)
     {
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
         Result<Guid> result = await sender.Send(

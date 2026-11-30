@@ -26,7 +26,7 @@ public sealed class CreateProductCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
         CreateProductCommand firstCommand = CreateValidCommand(
@@ -51,7 +51,7 @@ public sealed class CreateProductCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
         CreateProductCommand firstCommand = CreateValidCommand(
@@ -76,7 +76,7 @@ public sealed class CreateProductCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
         CreateProductCommand command = CreateValidCommand(name: string.Empty);
@@ -91,7 +91,7 @@ public sealed class CreateProductCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
         ECommerceDbContext dbContext = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
@@ -112,7 +112,7 @@ public sealed class CreateProductCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
         ECommerceDbContext dbContext = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
@@ -133,7 +133,7 @@ public sealed class CreateProductCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
         CreateProductCommand command = CreateValidCommand(categoryId: Guid.NewGuid());
@@ -149,7 +149,7 @@ public sealed class CreateProductCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
 
         CreateProductCommand command = CreateValidCommand(brandId: Guid.NewGuid());
@@ -202,7 +202,7 @@ public sealed class CreateProductCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
         ECommerceDbContext dbContext = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
@@ -248,7 +248,7 @@ public sealed class CreateProductCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
         ECommerceDbContext dbContext = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
@@ -290,8 +290,8 @@ public sealed class CreateProductCommandHandlerTests
     //{
     //    await _fixture.ResetDatabaseAsync();
 
-    //    await using AsyncServiceScope scope1 = _fixture.ServiceProvider.CreateScope();
-    //    await using AsyncServiceScope scope2 = _fixture.ServiceProvider.CreateScope();
+    //    await using AsyncServiceScope scope1 = _fixture.ServiceProvider.CreateAsyncScope();
+    //    await using AsyncServiceScope scope2 = _fixture.ServiceProvider.CreateAsyncScope();
 
     //    ISender sender1 = scope1.ServiceProvider.GetRequiredService<ISender>();
     //    ISender sender2 = scope2.ServiceProvider.GetRequiredService<ISender>();
@@ -330,7 +330,7 @@ public sealed class CreateProductCommandHandlerTests
     {
         await _fixture.ResetDatabaseAsync();
 
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateScope();
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
 
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
         ECommerceDbContext dbContext = scope.ServiceProvider
@@ -380,10 +380,10 @@ public sealed class CreateProductCommandHandlerTests
         await _fixture.ResetDatabaseAsync();
 
         await using AsyncServiceScope scope1 =
-            _fixture.ServiceProvider.CreateScope();
+            _fixture.ServiceProvider.CreateAsyncScope();
 
         await using AsyncServiceScope scope2 =
-            _fixture.ServiceProvider.CreateScope();
+            _fixture.ServiceProvider.CreateAsyncScope();
 
         ISender sender1 =
             scope1.ServiceProvider.GetRequiredService<ISender>();
@@ -446,7 +446,7 @@ public sealed class CreateProductCommandHandlerTests
 
         // Assert: verify actual PostgreSQL state.
         await using AsyncServiceScope verificationScope =
-            _fixture.ServiceProvider.CreateScope();
+            _fixture.ServiceProvider.CreateAsyncScope();
 
         ECommerceDbContext verificationContext =
             verificationScope.ServiceProvider

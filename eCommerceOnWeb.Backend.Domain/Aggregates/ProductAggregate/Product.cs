@@ -148,8 +148,9 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
 
         SortImages();
 
-        // Если передан флаг setAsMain или это вообще первая картинка товара,
-        // делаем её главной
+        // Первая фотография товара всегда становится главной.
+        // Для последующих фотографий главной становится только та,
+        // которая добавлена с флагом setAsMain.
         if (setAsMain || _images.Count == 1)
         {
             SetMainImage(image.Id);

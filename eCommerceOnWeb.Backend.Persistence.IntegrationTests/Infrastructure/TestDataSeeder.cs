@@ -1,7 +1,6 @@
 ﻿using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.CategoryAggregate;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
-
 using Microsoft.EntityFrameworkCore;
 
 namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
@@ -12,29 +11,59 @@ internal static class TestDataSeeder
         ECommerceDbContext context,
         CancellationToken cancellationToken = default)
     {
-        Category category = await EnsureCategoryAsync(context, cancellationToken);
-        Brand brand = await EnsureBrandAsync(context, cancellationToken);
+        Category electronics = await EnsureCategoryAsync(
+            context, "Electronics", "electronics", cancellationToken);
+
+        Category accessories = await EnsureCategoryAsync(
+            context, "Accessories", "accessories", cancellationToken);
+
+        Brand apple = await EnsureBrandAsync(
+            context, "Apple", "apple", cancellationToken);
+
+        Brand samsung = await EnsureBrandAsync(
+            context, "Samsung", "samsung", cancellationToken);
+
+        Brand sony = await EnsureBrandAsync(
+            context, "Sony", "sony", cancellationToken);
+
+        TestProductSeedData products = await TestProductSeeder.SeedAsync(
+            context,
+            electronics,
+            accessories,
+            apple,
+            samsung,
+            sony,
+            cancellationToken);
 
         await context.SaveChangesAsync(cancellationToken);
 
         return new TestSeedData(
-            category.Id,
-            brand.Id);
+            CategoryId: electronics.Id,
+            BrandId: apple.Id,
+            OtherCategoryId: accessories.Id,
+            SamsungBrandId: samsung.Id,
+            SonyBrandId: sony.Id,
+            AppleProductId: products.AppleProductId,
+            SamsungProductId: products.SamsungProductId,
+            SonyProductId: products.SonyProductId,
+            TestAttributesProductId: products.TestAttributesProductId);
     }
 
     private static async Task<Category> EnsureCategoryAsync(
         ECommerceDbContext context,
+        string name,
+        string slug,
         CancellationToken cancellationToken)
     {
-        Category? existingCategory = await context.Categories
-            .FirstOrDefaultAsync(x => x.Slug == "electronics", cancellationToken);
+        Category? existing = await context.Categories
+            .FirstOrDefaultAsync(
+                x => x.Slug == slug,
+                cancellationToken);
 
-        if (existingCategory is not null)
-            return existingCategory;
+        if (existing is not null)
+            return existing;
 
-        Category category = Category.Create(
-            "Electronics",
-            "electronics");
+        Category category = Category.Create(name, slug);
 
         context.Categories.Add(category);
 
@@ -43,17 +72,19 @@ internal static class TestDataSeeder
 
     private static async Task<Brand> EnsureBrandAsync(
         ECommerceDbContext context,
+        string name,
+        string slug,
         CancellationToken cancellationToken)
     {
-        Brand? existingBrand = await context.Brands
-            .FirstOrDefaultAsync(x => x.Slug == "apple", cancellationToken);
+        Brand? existing = await context.Brands
+            .FirstOrDefaultAsync(
+                x => x.Slug == slug,
+                cancellationToken);
 
-        if (existingBrand is not null)
-            return existingBrand;
+        if (existing is not null)
+            return existing;
 
-        Brand brand = Brand.Create(
-            "Apple",
-            "apple");
+        Brand brand = Brand.Create(name, slug);
 
         context.Brands.Add(brand);
 

@@ -26,7 +26,10 @@ public sealed class GetProductDetailsQueryHandler : IRequestHandler<GetProductDe
         Product? product = await _context.Products
             .AsNoTracking()
             .Include(p => p.Images)
-            .FirstOrDefaultAsync(p => p.Id == request.Id, cancellationToken);
+            .FirstOrDefaultAsync(
+                p => p.Id == request.Id &&
+                     p.Status == ProductStatus.Active,
+                cancellationToken);
 
         // 3. Вместо return null возвращаем типизированную ошибку сбоя бизнес-логики
         if (product == null)

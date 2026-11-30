@@ -47,17 +47,18 @@ public sealed class GetProductsWithPaginationQueryHandler
         List<Product> products = await _product.ListAsync(filterSpec,
             cancellationToken);
 
-        List<ProductDto> productDtos = products.Select(p => new ProductDto(
-         p.Id,
-         p.Name,
-         p.Sku,
-         p.Price.Amount,
-         p.Price.Currency,
-         p.StockQuantity,
-         p.CategoryId,
-         p.BrandId,
-         GetMainImageUrl(p)))
-         .ToList();
+        List<ProductDto> productDtos = products.Select(
+            p => new ProductDto(
+                 p.Id,
+                 p.Name,
+                 p.Sku,
+                 p.Price.Amount,
+                 p.Price.Currency,
+                 p.StockQuantity,
+                 p.CategoryId,
+                 p.BrandId,
+                 GetMainImageUrl(p)))
+                 .ToList();
 
         // 4. Расчет метаданных пагинации
         int totalPages = (int)Math.Ceiling(totalCount / (double)request
