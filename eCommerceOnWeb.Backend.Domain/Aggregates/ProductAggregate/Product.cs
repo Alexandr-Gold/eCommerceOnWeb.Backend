@@ -123,7 +123,7 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
         int displayOrder,
         bool setAsMain = false)
     {
-        ThrowIfNotEditable();
+        ThrowIfContentEditable();
 
         if (string.IsNullOrWhiteSpace(storageKey))
             throw new DomainException(
@@ -159,7 +159,7 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
 
     public void SetMainImage(Guid imageId)
     {
-        ThrowIfNotEditable();
+        ThrowIfContentEditable();
 
         ProductImage? targetImage = _images.FirstOrDefault(
             i => i.Id == imageId);
@@ -177,26 +177,31 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
 
     public void RemoveImage(Guid imageId)
     {
-        ThrowIfNotEditable();
+        ThrowIfContentEditable();
 
-        ProductImage? image = _images.FirstOrDefault(i => i.Id == imageId);
-        if (image is null) return;
+        ProductImage? image = _images
+            .FirstOrDefault(i => i.Id == imageId);
 
-        if (Status is ProductStatus.Active && _images.Count == 1)
+        if (image is null)
             throw new DomainException(
-                "Нельзя удалить единственное изображение активного товара.");
+                "Изображение товара не найдено.");
 
         _images.Remove(image);
 
         if (image.IsMain && _images.Count > 0)
-            _images[0].IsMain = true;
+        {
+            _images
+                .OrderBy(i => i.DisplayOrder)
+                .First()
+                .IsMain = true;
+        }
     }
 
     //---Public methods — Attributes ---
     public void SetAttribute<T>(string key, T value)
      where T : notnull
     {
-        ThrowIfNotEditable();
+        ThrowIfContentEditable();
 
         // Проверяем, существует ли атрибут
         // и можно ли получить его в нужном типе.
@@ -237,7 +242,7 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
 
     public void RemoveAttribute(string key)
     {
-        ThrowIfNotEditable();
+        ThrowIfContentEditable();
 
         if (!Attributes.TryGetRawValue(key, out object? oldValue))
             return;
@@ -258,7 +263,7 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
     //--Public methods — Basic attributes --
     public void UpdateShippingDimensions(Dimensions newDimensions)
     {
-        ThrowIfNotEditable();
+        ThrowIfContentEditable();
 
         ArgumentNullException.ThrowIfNull(newDimensions);
 
@@ -275,7 +280,7 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
     /// </summary>
     public void UpdateDescription(string? description)
     {
-        ThrowIfNotEditable();
+        ThrowIfContentEditable();
 
         string normalized = NormalizeDescription(description);
 
@@ -291,7 +296,7 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
 
     public void UpdateWarranty(int months)
     {
-        ThrowIfNotEditable();
+        ThrowIfContentEditable();
 
         if (months < 0)
             throw new DomainException("Срок гарантии указан неверно.");
@@ -304,7 +309,7 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
 
     public void ChangePrice(Money newPrice)
     {
-        ThrowIfNotEditable();
+        ThrowIfContentEditable();
 
         ArgumentNullException.ThrowIfNull(newPrice);
 
@@ -349,7 +354,8 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
 
     public void Restock(int quantity)
     {
-        ThrowIfNotEditable();
+        ThrowIfDeleted();
+        ThrowIfDiscontinued();
 
         if (quantity <= 0)
             throw new DomainException(
@@ -553,7 +559,7 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
     /// </summary>
     private void ThrowIfPublished()
     {
-        ThrowIfNotEditable();
+        ThrowIfContentEditable();
 
         if (Status is ProductStatus.Active)
             throw new DomainException(
@@ -565,10 +571,14 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
     /// Удалённые и терминальные товары не могут быть изменены.
     /// Draft, Active и Inactive проходят эту проверку.
     /// </summary>
-    private void ThrowIfNotEditable()
+    private void ThrowIfContentEditable()
     {
         ThrowIfDeleted();
         ThrowIfDiscontinued();
+
+        if (Status == ProductStatus.Active)
+            throw new DomainException(
+                "Активный товар нельзя редактировать.");
     }
 
     private void ThrowIfDeleted()

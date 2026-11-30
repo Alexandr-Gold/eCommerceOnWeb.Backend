@@ -457,7 +457,7 @@ public class ProductTests
     }
 
     [Fact]
-    public void RemoveImage_ShouldDoNothing_WhenImageDoesNotExist()
+    public void RemoveImage_ShouldThrow_WhenImageDoesNotExist()
     {
         // Arrange
         Product product = ProductTestData.CreateValidProduct(
@@ -467,9 +467,13 @@ public class ProductTests
         product.AddImage("images/front.jpg", "Front", displayOrder: 1);
 
         // Act
-        product.RemoveImage(Guid.NewGuid());
+        Action act = () => product.RemoveImage(Guid.NewGuid());
 
         // Assert
+        act.Should()
+            .Throw<DomainException>()
+            .WithMessage("Изображение товара не найдено.");
+
         product.Images.Should().ContainSingle();
         product.Images.Single().IsMain.Should().BeTrue();
     }
