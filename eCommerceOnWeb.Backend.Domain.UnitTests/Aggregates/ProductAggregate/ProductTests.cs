@@ -188,15 +188,21 @@ public class ProductTests
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void Constructor_ShouldThrow_WhenDescriptionIsEmpty(string? description)
+    [InlineData(null)]
+    public void Constructor_ShouldAllowEmptyDescription(string? description)
     {
-        Action act = () => ProductTestData.CreateValidProduct(description: description);
+        // Arrange / Act
+        // Используй тот же вызов Product.Create(),
+        // который сейчас находится в старом тесте,
+        // передав description.
 
-        act.Should().Throw<DomainException>()
-            .WithMessage("Описание товара обязательно.");
+        Product product = ProductTestData.CreateValidProduct(description: description);
+
+        // Assert
+        product.Description.Should().BeEmpty();
+        product.Status.Should().Be(ProductStatus.Draft);
     }
 
     [Fact]
@@ -861,17 +867,56 @@ public class ProductTests
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("")]
     [InlineData("   ")]
-    public void UpdateDescription_ShouldThrow_WhenDescriptionIsEmpty(string? description)
+    [InlineData(null)]
+    public void UpdateDescription_ShouldAllowEmpty_WhenDraft(string? description)
     {
-        Product product = ProductTestData.CreateValidProduct();
+        // Arrange
+        Product product = ProductTestData.CreateValidProduct(
+            status: ProductStatus.Draft);
 
+        // Act
+        product.UpdateDescription(description);
+
+        // Assert
+        product.Description.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void UpdateDescription_ShouldAllowEmpty_WhenInactive(string? description)
+    {
+        // Arrange
+        Product product = ProductTestData.CreateValidProduct(
+            status: ProductStatus.Inactive);
+
+        // Act
+        product.UpdateDescription(description);
+
+        // Assert
+        product.Description.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void UpdateDescription_ShouldThrow_WhenActive(string? description)
+    {
+        // Arrange
+        Product product = ProductTestData.CreateValidProduct(
+            status: ProductStatus.Active);
+
+        // Act
         Action act = () => product.UpdateDescription(description);
 
-        act.Should().Throw<DomainException>()
-            .WithMessage("Описание товара обязательно.");
+        // Assert
+        act.Should()
+            .Throw<DomainException>()
+            .WithMessage("Нельзя очистить описание активного товара.");
     }
 
     [Fact]
@@ -1451,6 +1496,29 @@ int months)
         product.DomainEvents.Should().HaveCount(eventsCount);  // новых событий нет
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData(null)]
+    public void Activate_ShouldThrow_WhenDescriptionIsEmpty(string? description)
+    {
+        // Arrange
+        Product product = ProductTestData.CreateValidProduct(
+            status: ProductStatus.Draft);
+
+        product.UpdateDescription(description);
+
+        // Act
+        Action act = () => product.Activate();
+
+        // Assert
+        act.Should()
+            .Throw<DomainException>()
+            .WithMessage("Нельзя опубликовать товар без описания.");
+
+        product.Status.Should().Be(ProductStatus.Draft);
+    }
+
     [Fact]
     public void Activate_ShouldChangeStatus_FromDraftToActive()
     {
@@ -1995,5 +2063,57 @@ int months)
 
         result.Should()
             .Be(expected);
+    }
+
+    [Fact]
+    public void Rename_ShouldThrow_WhenActiveAndNameChanged()
+    {
+        Product product = ProductTestData.CreateValidProduct(
+            status: ProductStatus.Active);
+
+        Action act = () => product.Rename("New Product Name");
+
+        act.Should()
+            .Throw<DomainException>()
+            .WithMessage("*Опубликованный товар нельзя изменять*");
+    }
+
+    [Fact]
+    public void Rename_ShouldChangeName_WhenDraft()
+    {
+        Product product = ProductTestData.CreateValidProduct(
+            status: ProductStatus.Draft);
+
+        product.Rename("New Product Name");
+
+        product.Name.Should().Be("New Product Name");
+    }
+
+    [Fact]
+    public void ChangeSku_ShouldNotThrow_WhenActiveAndSkuIsSame()
+    {
+        Product product = ProductTestData.CreateValidProduct(
+            status: ProductStatus.Active);
+
+        string currentSku = product.Sku;
+
+        Action act = () => product.ChangeSku(currentSku);
+
+        act.Should().NotThrow();
+
+        product.Sku.Should().Be(currentSku);
+    }
+
+    [Fact]
+    public void ChangeSku_ShouldThrow_WhenActiveAndSkuChanged()
+    {
+        Product product = ProductTestData.CreateValidProduct(
+            status: ProductStatus.Active);
+
+        Action act = () => product.ChangeSku("NEW-SKU");
+
+        act.Should()
+            .Throw<DomainException>()
+            .WithMessage("*Опубликованный товар нельзя изменять*");
     }
 }

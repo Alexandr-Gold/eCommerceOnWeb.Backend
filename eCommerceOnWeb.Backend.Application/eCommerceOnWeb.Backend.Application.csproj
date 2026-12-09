@@ -20,4 +20,13 @@
 	<FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Features\Admin\Products\Commands\ActivateProduct\" />
+    <Folder Include="Features\Admin\Products\Commands\DeactivateProduct\" />
+    <Folder Include="Features\Admin\Products\Commands\DeleteProduct\" />
+    <Folder Include="Features\Admin\Products\Commands\DiscontinueProduct\" />
+    <Folder Include="Features\Admin\Products\Commands\UploadProductImage\" />
+    <Folder Include="Features\Admin\Products\Mapping\" />
+  </ItemGroup>
+
 </Project>

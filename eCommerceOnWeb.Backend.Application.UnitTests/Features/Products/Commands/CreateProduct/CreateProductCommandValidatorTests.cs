@@ -1,4 +1,5 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Products.Commands.CreateProduct;
+﻿using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Admin.Products.DTOs;
 using FluentAssertions;
 using FluentValidation.Results;
 using System.Text.Json;

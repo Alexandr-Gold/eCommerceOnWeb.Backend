@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Products.Queries.GetProductDetails;
+﻿using eCommerceOnWeb.Backend.Application.Features.Catalog.Queries.GetProductDetails;
 using eCommerceOnWeb.Backend.Domain.Common;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
 using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;

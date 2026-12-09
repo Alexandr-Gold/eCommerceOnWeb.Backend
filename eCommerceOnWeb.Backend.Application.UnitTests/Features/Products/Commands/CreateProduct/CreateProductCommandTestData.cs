@@ -1,4 +1,5 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Products.Commands.CreateProduct;
+﻿using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Admin.Products.DTOs;
 using System.Text.Json;
 
 namespace eCommerceOnWeb.Backend.Application.UnitTests;

@@ -1,6 +1,7 @@
 ﻿using eCommerceOnWeb.Backend.Application.Common.Exceptions;
-using eCommerceOnWeb.Backend.Application.Features.Products.Commands.AddProductImage;
-using eCommerceOnWeb.Backend.Application.Features.Products.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.AddProductImage;
+using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Admin.Products.DTOs;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using eCommerceOnWeb.Backend.Domain.Common;
 using eCommerceOnWeb.Backend.Persistence.Contexts;

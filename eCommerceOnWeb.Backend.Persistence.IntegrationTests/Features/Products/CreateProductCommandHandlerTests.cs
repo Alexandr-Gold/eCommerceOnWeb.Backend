@@ -1,5 +1,6 @@
 ﻿using eCommerceOnWeb.Backend.Application.Common.Exceptions;
-using eCommerceOnWeb.Backend.Application.Features.Products.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Admin.Products.DTOs;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
 using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
@@ -10,6 +11,7 @@ using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
 
 namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products;
+
 [Collection(PostgresTestCollection.Name)]
 public sealed class CreateProductCommandHandlerTests
 {
@@ -241,7 +243,6 @@ public sealed class CreateProductCommandHandlerTests
         using JsonDocument document = JsonDocument.Parse(json);
         return document.RootElement.Clone();
     }
-    //==============================================================
 
     [Fact]
     public async Task CreateProduct_ShouldPersistProduct_WhenCommandIsValid()
@@ -284,46 +285,6 @@ public sealed class CreateProductCommandHandlerTests
         product.ShippingDimensions.WeightKg.Should().Be(command.DimWeightKg);
         product.Status.Should().Be(ProductStatus.Draft);
     }
-
-    //[Fact]
-    //public async Task CreateProduct_ShouldPersistOnlyOneRow_WhenTwoRequestsUseSameSkuConcurrently()
-    //{
-    //    await _fixture.ResetDatabaseAsync();
-
-    //    await using AsyncServiceScope scope1 = _fixture.ServiceProvider.CreateAsyncScope();
-    //    await using AsyncServiceScope scope2 = _fixture.ServiceProvider.CreateAsyncScope();
-
-    //    ISender sender1 = scope1.ServiceProvider.GetRequiredService<ISender>();
-    //    ISender sender2 = scope2.ServiceProvider.GetRequiredService<ISender>();
-
-    //    ECommerceDbContext dbContext = scope1.ServiceProvider
-    //        .GetRequiredService<ECommerceDbContext>();
-
-    //    string sku = "RACE-SKU-001";
-
-    //    Task<Domain.Common.Result<Guid>> task1 = sender1.Send(CreateValidCommand(
-    //        sku: sku,
-    //        gtin: "1111111111111"));
-
-    //    Task<Domain.Common.Result<Guid>> task2 = sender2.Send(CreateValidCommand(
-    //        sku: sku,
-    //        gtin: "2222222222222"));
-
-    //    await Task.WhenAll(task1, task2);
-
-    //    Domain.Common.Result<Guid> result1 = await task1;
-    //    Domain.Common.Result<Guid> result2 = await task2;
-
-    //    (result1.IsSuccess ^ result2.IsSuccess).Should().BeTrue();
-    //    (result1.IsFailure ^ result2.IsFailure).Should().BeTrue();
-
-    //    List<Product> products = await dbContext.Products
-    //        .AsNoTracking()
-    //        .Where(x => x.Sku == sku)
-    //        .ToListAsync();
-
-    //    products.Should().HaveCount(1);
-    //}
 
     [Fact]
     public async Task CreateProduct_ShouldAllowMultipleProducts_WhenGtinIsNull()
@@ -462,5 +423,61 @@ public sealed class CreateProductCommandHandlerTests
         products[0].Id.Should().Be(createdProductId);
         products[0].Sku.Should().Be(sku);
         products[0].Gtin.Should().BeNull();
+    }
+    [Fact]
+    public async Task CreateProduct_ShouldCreateMultipleProducts_WhenSkuAndGtinAreDifferent()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        ECommerceDbContext dbContext = scope.ServiceProvider
+            .GetRequiredService<ECommerceDbContext>();
+
+        int beforeCount = await dbContext.Products.CountAsync();
+
+        CreateProductCommand firstCommand = CreateValidCommand(
+            sku: "SKU-MULTI-001",
+            gtin: "1234567890300");
+
+        CreateProductCommand secondCommand = CreateValidCommand(
+            sku: "SKU-MULTI-002",
+            gtin: "1234567890301");
+
+        Domain.Common.Result<Guid> firstResult =
+            await sender.Send(firstCommand);
+
+        Domain.Common.Result<Guid> secondResult =
+            await sender.Send(secondCommand);
+
+        // Assert: оба товара успешно созданы
+        firstResult.IsSuccess.Should().BeTrue();
+        secondResult.IsSuccess.Should().BeTrue();
+
+        firstResult.Value.Should().NotBeEmpty();
+        secondResult.Value.Should().NotBeEmpty();
+
+        firstResult.Value.Should().NotBe(secondResult.Value);
+
+        // Assert: в БД появились две новые записи
+        int afterCount = await dbContext.Products.CountAsync();
+
+        afterCount.Should().Be(beforeCount + 2);
+
+        // Assert: проверяем реальные данные в БД
+        Product firstProduct = await dbContext.Products
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == firstResult.Value);
+
+        Product secondProduct = await dbContext.Products
+            .AsNoTracking()
+            .SingleAsync(x => x.Id == secondResult.Value);
+
+        firstProduct.Sku.Should().Be("SKU-MULTI-001");
+        firstProduct.Gtin.Should().Be("1234567890300");
+
+        secondProduct.Sku.Should().Be("SKU-MULTI-002");
+        secondProduct.Gtin.Should().Be("1234567890301");
     }
 }

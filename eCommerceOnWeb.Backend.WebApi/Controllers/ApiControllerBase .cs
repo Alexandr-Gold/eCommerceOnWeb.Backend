@@ -29,4 +29,14 @@ public abstract class ApiControllerBase : ControllerBase
         // Все остальные контролируемые бизнес-ошибки отдаем как 400 Bad Request
         return BadRequest(new { error = result.Error });
     }
+
+    protected ActionResult HandleResult(Result result)
+    {
+        if (result.IsFailure)
+        {
+            return BadRequest(new { error = result.Error });
+        }
+
+        return NoContent();
+    }
 }

@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Products.Queries.GetProducts;
+﻿using eCommerceOnWeb.Backend.Application.Features.Catalog.Queries.GetProducts;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
 using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
 using FluentAssertions;
