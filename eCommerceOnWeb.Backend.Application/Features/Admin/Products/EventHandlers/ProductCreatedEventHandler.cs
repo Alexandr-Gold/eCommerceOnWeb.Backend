@@ -2,7 +2,7 @@
 using MediatR;
 using Microsoft.Extensions.Logging;
 
-namespace eCommerceOnWeb.Backend.Application.Features.Products.EventHandlers;
+namespace eCommerceOnWeb.Backend.Application.Features.Admin.Products.EventHandlers;
 
 public class ProductCreatedEventHandler
     : INotificationHandler<ProductCreatedEvent>

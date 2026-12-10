@@ -50,9 +50,8 @@ public sealed class AdminProductsController : ApiControllerBase
 
             Attributes: request.Attributes);
 
-        Result result = await Mediator.Send(
-            command,
-            cancellationToken);
+        Result result =
+            await Mediator.Send(command, cancellationToken);
 
         return HandleResult(result);
     }

@@ -1,4 +1,5 @@
 ﻿using eCommerceOnWeb.Backend.Domain.Common;
+using eCommerceOnWeb.Backend.WebApi.Extensions;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
 
@@ -10,33 +11,111 @@ public abstract class ApiControllerBase : ControllerBase
 {
     private IMediator? _mediator;
 
-    // Автоматически лениво подтягивает MediatR из DI, чтобы не внедрять его через конструктор в каждом контроллере
-    protected IMediator Mediator => _mediator ??= HttpContext.RequestServices.GetRequiredService<IMediator>();
+    /// <summary>
+    /// Лениво получает IMediator из DI.
+    /// Избавляет наследников от необходимости внедрять MediatR
+    /// через конструктор каждого контроллера.
+    /// </summary>
+    protected IMediator Mediator =>
+        _mediator ??=
+            HttpContext.RequestServices.GetRequiredService<IMediator>();
 
-    protected ActionResult HandleResult<T>(Result<T> result)
+    // --------------------------------------------------------------------
+    // Result<T> (Queries, Create)
+    // --------------------------------------------------------------------
+
+    protected ActionResult HandleResult<TValue>(Result<TValue> result)
     {
         if (result.IsSuccess)
         {
             return Ok(result.Value);
         }
 
-        // Если код ошибки заканчивается на .NotFound, отдаем 404 Status Code
-        if (result.Error.Code.EndsWith(".NotFound"))
-        {
-            return NotFound(new { error = result.Error });
-        }
-
-        // Все остальные контролируемые бизнес-ошибки отдаем как 400 Bad Request
-        return BadRequest(new { error = result.Error });
+        return HandleFailure(result.Error);
     }
+
+    // --------------------------------------------------------------------
+    // Result (Update, Delete, Activate, Deactivate, ...)
+    // --------------------------------------------------------------------
 
     protected ActionResult HandleResult(Result result)
     {
-        if (result.IsFailure)
+        if (result.IsSuccess)
         {
-            return BadRequest(new { error = result.Error });
+            return NoContent();
         }
 
-        return NoContent();
+        return HandleFailure(result.Error);
     }
+
+    // --------------------------------------------------------------------
+    // Error → HTTP
+    // --------------------------------------------------------------------
+
+    private ObjectResult HandleFailure(Error error)
+    {
+        int statusCode =
+            MapErrorToStatusCode(error.Code);
+
+        return error.ToProblemDetails(
+            statusCode,
+            this);
+    }
+
+    /// <summary>
+    /// Преобразует доменный код ошибки в HTTP status code.
+    ///
+    /// 400 - Bad Request.
+    /// 404 - Resource Not Found.
+    /// 409 - Conflict (unique constraint).
+    /// 422 - Business rule violation.
+    /// 500 - Infrastructure failure.
+    ///
+    /// При добавлении новых ProductErrors необходимо
+    /// дополнить данный метод.
+    /// </summary>
+    private static int MapErrorToStatusCode(string errorCode) =>
+        errorCode switch
+        {
+            // -----------------------------
+            // 404
+            // -----------------------------
+
+            "Products.NotFound"
+                => StatusCodes.Status404NotFound,
+
+            // -----------------------------
+            // 409
+            // -----------------------------
+
+            "Products.SkuAlreadyExists"
+                or "Products.GtinAlreadyExists"
+                or "Products.ImageAlreadyExists"
+                => StatusCodes.Status409Conflict,
+
+            // -----------------------------
+            // 422
+            // -----------------------------
+
+            "Products.CategoryNotFound"
+                or "Products.BrandNotFound"
+                or "Products.InvalidCreateProductRequest"
+                or "Products.InvalidUpdateProductRequest"
+                or "Products.InvalidAddImageRequest"
+                => StatusCodes.Status422UnprocessableEntity,
+
+            // -----------------------------
+            // 500
+            // -----------------------------
+
+            "Products.PersistenceError"
+                => StatusCodes.Status500InternalServerError,
+
+            // -----------------------------
+            // 400
+            // -----------------------------
+
+            _
+                => StatusCodes.Status400BadRequest
+        };
 }
