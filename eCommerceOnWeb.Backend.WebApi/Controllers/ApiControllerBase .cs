@@ -82,6 +82,7 @@ public abstract class ApiControllerBase : ControllerBase
             // -----------------------------
 
             "Products.NotFound"
+                or "Products.NotAvailable"
                 => StatusCodes.Status404NotFound,
 
             // -----------------------------
@@ -97,7 +98,14 @@ public abstract class ApiControllerBase : ControllerBase
             // 422
             // -----------------------------
 
-            "Products.CategoryNotFound"
+            // ProductErrorCodes.* (Domain/Aggregates/ProductAggregate/ProductErrorCodes.cs)
+            "Products.Terminal"
+                or "Products.Deleted"
+                or "Products.InvalidStatusTransition"
+                or "Products.MissingDescription"
+                or "Products.MissingPrice"
+                or "Products.MissingMainImage"
+                or "Products.CategoryNotFound"
                 or "Products.BrandNotFound"
                 or "Products.InvalidCreateProductRequest"
                 or "Products.InvalidUpdateProductRequest"

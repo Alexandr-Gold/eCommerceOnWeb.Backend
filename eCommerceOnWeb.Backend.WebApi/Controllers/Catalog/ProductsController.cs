@@ -1,6 +1,7 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.CreateProduct;
-using eCommerceOnWeb.Backend.Application.Features.Catalog.Queries.GetProductDetails;
-using eCommerceOnWeb.Backend.Application.Features.Catalog.Queries.GetProducts;
+﻿using eCommerceOnWeb.Backend.Application.Common.Pagination;
+using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProductDetails;
+using eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProducts;
 using eCommerceOnWeb.Backend.Domain.Common;
 using Microsoft.AspNetCore.Mvc;
 
@@ -14,10 +15,10 @@ public class ProductsController : ApiControllerBase
     /// <param name="query">Параметры фильтрации и пагинации</param>
     /// <returns>Постраничный список товаров</returns>
     [HttpGet]
-    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PaginatedList<ProductDto>))]
-    public async Task<ActionResult<PaginatedList<ProductDto>>> GetWithPagination([FromQuery] GetProductsWithPaginationQuery query)
+    [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PaginatedResult<ProductDto>))]
+    public async Task<ActionResult<PaginatedResult<ProductDto>>> GetWithPagination([FromQuery] GetProductsWithPaginationQuery query)
     {
-        PaginatedList<ProductDto> result = await Mediator.Send(query);
+        PaginatedResult<ProductDto> result = await Mediator.Send(query);
         return Ok(result);
     }
 

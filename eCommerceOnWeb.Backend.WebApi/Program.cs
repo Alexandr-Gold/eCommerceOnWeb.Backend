@@ -4,10 +4,18 @@ using eCommerceOnWeb.Backend.Persistence.Contexts;
 using eCommerceOnWeb.Backend.WebApi.Common.Exceptions;
 using eCommerceOnWeb.Backend.WebApi.Endpoints;
 using Microsoft.EntityFrameworkCore;
+using System.Text.Json.Serialization;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services
+    .AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters
+            .Add(new JsonStringEnumConverter());
+    });
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -34,21 +42,32 @@ using (IServiceScope scope = app.Services.CreateScope())
     ECommerceDbContext context =
         scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
-    await context.Database.MigrateAsync();
-
     ILoggerFactory loggerFactory =
         scope.ServiceProvider.GetRequiredService<ILoggerFactory>();
 
-    await ECommerceDbContextSeed.SeedAsync(
-        context,
-        loggerFactory);
+    if (app.Environment.IsDevelopment())
+    {
+        // ћиграции Ч только dev. Prod: `dotnet ef database update` в pipeline.
+        await context.Database.MigrateAsync();
+    }
+
+    // —правочники Ч всегда (prod + dev).
+    await ECommerceDbContextSeed.SeedReferenceDataAsync(
+        context, loggerFactory);
+
+    // ƒемо-данные Ч только dev.
+    if (app.Environment.IsDevelopment())
+    {
+        await ECommerceDbContextSeed.SeedDemoDataAsync(
+            context, loggerFactory);
+    }
 }
 
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
 app.UseStaticFiles();
-app.UseAuthentication();
-app.UseAuthorization();
+//app.UseAuthentication();
+//app.UseAuthorization();
 app.MapControllers();
 
 app.Run();

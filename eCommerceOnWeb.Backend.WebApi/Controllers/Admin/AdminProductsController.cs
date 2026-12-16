@@ -1,4 +1,7 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.UpdateProduct;
+﻿using eCommerceOnWeb.Backend.Application.Common.Pagination;
+using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.UpdateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Queries.GetProductsForAdmin;
+using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
 using eCommerceOnWeb.Backend.Domain.Common;
 using eCommerceOnWeb.Backend.WebApi.Contracts.Admin;
 using Microsoft.AspNetCore.Mvc;
@@ -7,6 +10,25 @@ namespace eCommerceOnWeb.Backend.WebApi.Controllers.Admin;
 
 public sealed class AdminProductsController : ApiControllerBase
 {
+    [HttpGet]
+    public async Task<ActionResult<PaginatedResult<AdminProductListDto>>> GetProducts(
+    [FromQuery] GetProductsRequest request,
+    CancellationToken cancellationToken)
+    {
+        GetProductsForAdminQuery query = new(
+            request.CategoryId,
+            request.BrandId,
+            request.Status,
+            request.SearchTerm,
+            request.PageIndex,
+            request.PageSize);
+
+        PaginatedResult<AdminProductListDto> result =
+            await Mediator.Send(query, cancellationToken);
+
+        return Ok(result);
+    }
+
     /// <summary>
     /// Обновляет карточку товара.
     ///
