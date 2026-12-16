@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Errors;
+﻿using eCommerceOnWeb.Backend.Application.Features.Products.Errors;
 using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.CategoryAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;

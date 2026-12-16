@@ -1,62 +1,65 @@
 ﻿using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.CategoryAggregate;
 using eCommerceOnWeb.Backend.Persistence.Seed;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace eCommerceOnWeb.Backend.Persistence.Contexts;
 
 public static class ECommerceDbContextSeed
 {
-    public static async Task SeedAsync(
+    /// <summary>
+    /// Справочники (Category, Brand) — идемпотентно.
+    /// Нужно в prod (без Category/Brand CreateProduct упадёт на FK)
+    /// и в dev.
+    /// </summary>
+    public static async Task SeedReferenceDataAsync(
         ECommerceDbContext context,
         ILoggerFactory loggerFactory,
         CancellationToken cancellationToken = default)
     {
-        ILogger logger =
-            loggerFactory.CreateLogger("DatabaseSeeder");
+        ILogger logger = loggerFactory.CreateLogger(
+            typeof(ECommerceDbContextSeed).FullName!);
 
-        logger.LogInformation(
-            "Database seeding started.");
+        logger.LogInformation("Reference data seeding started.");
 
-        // ---------- Справочники ----------
-        Category category =
-             await CategorySeeder.SeedAsync(
-                 context,
-                 logger,
-                 cancellationToken);
+        await CategorySeeder.SeedAsync(context, logger, cancellationToken);
+        await BrandSeeder.SeedAsync(context, logger, cancellationToken);
 
-        Brand brand =
-             await BrandSeeder.SeedAsync(
-                 context,
-                 logger,
-                 cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
 
-        // Сначала сохраняем справочники
-        await context.SaveChangesAsync(
-            cancellationToken);
+        logger.LogInformation("Reference data seeding completed.");
+    }
 
-        // ---------- Товары ----------
+    /// <summary>
+    /// Демо-данные (Product, Image) — ТОЛЬКО dev/staging.
+    /// В prod НЕ вызывать: APL-IP16PRO-256 — фейковый товар.
+    ///
+    /// NB: предполагает, что SeedReferenceDataAsync уже выполнен
+    /// (Category/Brand существуют).
+    /// </summary>
+    public static async Task SeedDemoDataAsync(
+        ECommerceDbContext context,
+        ILoggerFactory loggerFactory,
+        CancellationToken cancellationToken = default)
+    {
+        ILogger logger = loggerFactory.CreateLogger(
+            typeof(ECommerceDbContextSeed).FullName!);
+
+        logger.LogInformation("Demo data seeding started.");
+
+        // Первая категория / бренд из reference seed
+        Category category = await context.Categories.FirstAsync(cancellationToken);
+        Brand brand = await context.Brands.FirstAsync(cancellationToken);
+
         await ProductSeeder.SeedAsync(
-             context,
-             logger,
-             category,
-             brand,
-             cancellationToken);
+            context, logger, category, brand, cancellationToken);
 
-        // Затем сохраняем товары и изображения
         await ProductImageSeeder.SeedAsync(
-            context,
-            logger,
-            cancellationToken);
+            context, logger, cancellationToken);
 
-        await context.SaveChangesAsync(
-            cancellationToken);
+        await context.SaveChangesAsync(cancellationToken);
 
-        logger.LogInformation(
-            "Database seeding completed.");
+        logger.LogInformation("Demo data seeding completed.");
     }
 }
-
-
-
-
