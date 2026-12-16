@@ -110,7 +110,8 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
             shippingDimensions,
             initialStock);
 
-        product.AddDomainEvent(new ProductCreatedEvent(product.Id, product.Sku, product.Price));
+        product.AddDomainEvent(new ProductCreatedEvent(
+            product.Id, product.Sku, product.Price));
 
         return product;
     }
@@ -129,14 +130,16 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
         EnsurePresentationEditable();
 
         if (string.IsNullOrWhiteSpace(storageKey))
-            throw new DomainException("Storage Key изображения обязателен.");
+            throw new DomainException(
+                "Storage Key изображения обязателен.");
 
         string normalizedStorageKey = storageKey.Trim();
 
         if (_images.Any(i =>
                 i.StorageKey.Equals(normalizedStorageKey, StringComparison.OrdinalIgnoreCase)))
         {
-            throw new DomainException("Такое изображение уже добавлено к товару.");
+            throw new DomainException(
+                "Такое изображение уже добавлено к товару.");
         }
 
         ProductImage image = new(normalizedStorageKey, altText, displayOrder);
@@ -157,7 +160,8 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
         ProductImage? targetImage = _images.FirstOrDefault(i => i.Id == imageId);
 
         if (targetImage is null)
-            throw new DomainException("Изображение не найдено в галерее товара.");
+            throw new DomainException(
+                "Изображение не найдено в галерее товара.");
 
         if (targetImage.IsMain)
             return;
@@ -175,10 +179,13 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
         ProductImage? image = _images.FirstOrDefault(i => i.Id == imageId);
 
         if (image is null)
-            throw new DomainException("Изображение товара не найдено.");
+            throw new DomainException(
+                "Изображение товара не найдено.");
 
         if (Status is ProductStatus.Active && _images.Count == 1)
-            throw new DomainException("Нельзя удалить единственное изображение активного товара.");
+            throw new DomainException(
+                ProductErrorCodes.MissingMainImage,
+                "Нельзя удалить единственное изображение активного товара.");
 
         _images.Remove(image);
 
@@ -249,7 +256,9 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
         string normalized = NormalizeDescription(description);
 
         if (Status is ProductStatus.Active && normalized.Length == 0)
-            throw new DomainException("Нельзя очистить описание активного товара.");
+            throw new DomainException(
+                ProductErrorCodes.MissingDescription,
+                "Нельзя очистить описание активного товара.");
 
         if (Description.Equals(normalized, StringComparison.Ordinal))
             return;
@@ -292,7 +301,9 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
         ThrowIfDeleted();
 
         if (Status is not ProductStatus.Active)
-            throw new DomainException("Списание возможно только для активного товара.");
+            throw new DomainException(
+                ProductErrorCodes.InvalidStatusTransition,
+                "Списание возможно только для активного товара.");
 
         if (quantity <= 0)
             throw new DomainException("Количество должно быть больше нуля.");
@@ -336,16 +347,24 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
             return;
 
         if (Status.IsTerminal())
-            throw new DomainException("Снятый с производства товар нельзя снова активировать.");
+            throw new DomainException(
+                ProductErrorCodes.Terminal,
+                "Нельзя активировать товар со статусом Discontinued.");
 
         if (string.IsNullOrWhiteSpace(Description))
-            throw new DomainException("Нельзя опубликовать товар без описания.");
+            throw new DomainException(
+                ProductErrorCodes.MissingDescription,
+                "Нельзя опубликовать товар без описания.");
 
         if (!Price.IsPositive)
-            throw new DomainException("Нельзя опубликовать товар без цены.");
+            throw new DomainException(
+                ProductErrorCodes.MissingPrice,
+                "Нельзя опубликовать товар без цены.");
 
-        if (_images.Count == 0)
-            throw new DomainException("Нельзя опубликовать товар без изображения.");
+        if (!_images.Any(i => i.IsMain))
+            throw new DomainException(
+                ProductErrorCodes.MissingMainImage,
+                "Нельзя опубликовать товар без главного изображения.");
 
         Status = ProductStatus.Active;
 
@@ -360,10 +379,14 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
             return;
 
         if (Status is ProductStatus.Draft)
-            throw new DomainException("Нельзя деактивировать товар, который никогда не был опубликован.");
+            throw new DomainException(
+                ProductErrorCodes.InvalidStatusTransition,
+                "Нельзя деактивировать товар, который никогда не был опубликован.");
 
         if (Status.IsTerminal())
-            throw new DomainException("Нельзя деактивировать снятый с производства товар.");
+            throw new DomainException(
+                ProductErrorCodes.Terminal,
+                "Нельзя деактивировать снятый с производства товар.");
 
         Status = ProductStatus.Inactive;
 
@@ -511,6 +534,7 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
 
         if (Status is ProductStatus.Active)
             throw new DomainException(
+                ProductErrorCodes.InvalidStatusTransition,
                 "Опубликованный товар нельзя изменять в этой операции. " +
                 "Сначала переведите товар в статус Inactive.");
     }
@@ -518,14 +542,17 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
     private void ThrowIfDeleted()
     {
         if (IsDeleted)
-            throw new DomainException("Удалённый товар нельзя изменить.");
+            throw new DomainException(
+                ProductErrorCodes.Deleted,
+                "Удалённый товар нельзя изменить.");
     }
 
     private void ThrowIfDiscontinued()
     {
         if (Status.IsTerminal())
-            throw new DomainException("Товар снят с производства и не " +
-                "может быть изменён.");
+            throw new DomainException(
+                ProductErrorCodes.Terminal,
+                "Товар снят с производства и не может быть изменён.");
     }
 
     // ──────────────────────────────────────────────────────────────
@@ -538,13 +565,15 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
     private static string NormalizeName(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
-            throw new DomainException("Название товара обязательно.");
+            throw new DomainException("" +
+                "Название товара обязательно.");
 
         string normalized = name.Trim();
 
         if (normalized.Length > ProductConstraints.NameMaxLength)
             throw new DomainException(
-                $"Название не должно превышать {ProductConstraints.NameMaxLength} символов.");
+                $"Название не должно превышать {ProductConstraints
+                .NameMaxLength} символов.");
 
         return normalized;
     }
@@ -572,7 +601,8 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
 
         if (normalized.Length > ProductConstraints.ModelNumberMaxLength)
             throw new DomainException(
-                $"Партномер не должен превышать {ProductConstraints.ModelNumberMaxLength} символов.");
+                $"Партномер не должен превышать {ProductConstraints
+                .ModelNumberMaxLength} символов.");
 
         return normalized;
     }
@@ -587,7 +617,8 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
         if (normalized.Length != ProductConstraints.GtinMaxLength ||
             normalized.Any(c => c < '0' || c > '9'))
         {
-            throw new DomainException("GTIN должен состоять ровно из 13 цифр (формат EAN-13).");
+            throw new DomainException(
+                "GTIN должен состоять ровно из 13 цифр (формат EAN-13).");
         }
 
         return normalized;

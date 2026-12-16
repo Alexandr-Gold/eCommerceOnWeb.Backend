@@ -4,10 +4,10 @@ public class Result
 {
     protected Result(bool isSuccess, Error error)
     {
+        ArgumentNullException.ThrowIfNull(error);   // ← NEW
+
         if ((isSuccess && error != Error.None) || (!isSuccess && error == Error.None))
-        {
             throw new ArgumentException("Невалидная ошибка", nameof(error));
-        }
 
         IsSuccess = isSuccess;
         Error = error;
@@ -21,7 +21,7 @@ public class Result
     public static Result Failure(Error error) => new(false, error);
 }
 
-public class Result<TValue> : Result
+public sealed class Result<TValue> : Result
 {
     private readonly TValue? _value;
 
@@ -33,7 +33,8 @@ public class Result<TValue> : Result
 
     public TValue Value => IsSuccess
         ? _value!
-        : throw new InvalidOperationException("Невозможно получить значение сбойного результата.");
+        : throw new InvalidOperationException(
+            "Невозможно получить значение неуспешного результата.");
 
     public static Result<TValue> Success(TValue value) => new(value, true, Error.None);
     public static new Result<TValue> Failure(Error error) => new(default, false, error);

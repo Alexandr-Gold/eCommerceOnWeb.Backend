@@ -1,9 +1,17 @@
 ﻿namespace eCommerceOnWeb.Backend.Domain.Exceptions;
 
-public class DomainException : Exception
+public sealed class DomainException : Exception
 {
-    // Базовый конструктор, принимающий человекочитаемый текст ошибки
-    public DomainException(string message) : base(message)
+    public string Code { get; }
+
+    public DomainException(string code, string message) : base(message)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(code);   // ← валидация
+        Code = code;
     }
+
+    // Backward-compat для существующих throw без кода.
+    // TODO: мигрировать на код при касании файла.
+    public DomainException(string message)
+        : this("Domain.Unknown", message) { }
 }
