@@ -61,7 +61,13 @@ internal static class TestProductSeeder
         Func<Product> factory,
         CancellationToken cancellationToken)
     {
+        // IgnoreQueryFilters: soft-deleted Product остаётся в БД (IsDeleted = true),
+        // но HasQueryFilter(p => !p.IsDeleted) скрывает его от обычного запроса.
+        // Без IgnoreQueryFilters — FirstOrDefaultAsync вернёт null → попытка
+        // вставить дубликат SKU → Npgsql.PostgresException 23505 IX_products_sku.
+        // (Soft-delete не удаляет строку, unique index не смотрит на IsDeleted.)
         Product? existing = await context.Products
+            .IgnoreQueryFilters()
             .FirstOrDefaultAsync(
                 p => p.Sku == sku,
                 cancellationToken);
@@ -70,7 +76,6 @@ internal static class TestProductSeeder
             return existing;
 
         Product product = factory();
-
         context.Products.Add(product);
 
         return product;

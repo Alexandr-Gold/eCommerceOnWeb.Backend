@@ -1,7 +1,7 @@
 ﻿using eCommerceOnWeb.Backend.Application.Common.Exceptions;
-using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.AddProductImage;
-using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.CreateProduct;
-using eCommerceOnWeb.Backend.Application.Features.Admin.Products.DTOs;
+using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.AddProductImage;
+using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using eCommerceOnWeb.Backend.Domain.Common;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
@@ -11,7 +11,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products;
+namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products.Admin.Commands;
 
 [Collection(PostgresTestCollection.Name)]
 public sealed class AddProductImageCommandHandlerTests

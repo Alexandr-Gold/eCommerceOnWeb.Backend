@@ -1,6 +1,8 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.CreateProduct;
-using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.UpdateProduct;
-using eCommerceOnWeb.Backend.Application.Features.Admin.Products.DTOs;
+﻿using eCommerceOnWeb.Backend.Application.Common.Pagination;
+using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.UpdateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Queries.GetProductsForAdmin;
+using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using eCommerceOnWeb.Backend.Domain.Common;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
@@ -11,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
 
-namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products;
+namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products.Admin.Commands;
 
 [Collection(PostgresTestCollection.Name)]
 public sealed class UpdateProductCommandHandlerTests
@@ -101,7 +103,7 @@ public sealed class UpdateProductCommandHandlerTests
             .Be(2);
 
         product.Attributes
-            .TryGetValue<long>("ram", out long ram)
+            .TryGetValue("ram", out long ram)
             .Should()
             .BeTrue();
 
@@ -319,7 +321,7 @@ public sealed class UpdateProductCommandHandlerTests
         result.IsFailure.Should().BeTrue();
 
         result.Error.Code.Should()
-            .Be("Products.InvalidUpdateProductRequest");
+            .Be("Products.Deleted");
     }
 
     [Fact]
@@ -365,7 +367,7 @@ public sealed class UpdateProductCommandHandlerTests
             .BeTrue();
 
         result.Error.Code.Should()
-            .Be("Products.InvalidUpdateProductRequest");
+            .Be("Products.Terminal");
     }
 
     [Fact]
@@ -482,7 +484,7 @@ public sealed class UpdateProductCommandHandlerTests
             .BeTrue();
 
         result.Error.Code.Should()
-            .Be("Products.InvalidUpdateProductRequest");
+            .Be("Products.InvalidStatusTransition");
 
         Product product = await GetProductAsync(productId);
 
@@ -538,7 +540,7 @@ public sealed class UpdateProductCommandHandlerTests
             .BeTrue();
 
         result.Error.Code.Should()
-            .Be("Products.InvalidUpdateProductRequest");
+            .Be("Products.InvalidStatusTransition");
 
         Product product = await GetProductAsync(productId);
 
@@ -599,7 +601,7 @@ public sealed class UpdateProductCommandHandlerTests
             .BeTrue();
 
         result.Error.Code.Should()
-            .Be("Products.InvalidUpdateProductRequest");
+            .Be("Products.InvalidStatusTransition");
 
         await using AsyncServiceScope verifyScope =
             _fixture.ServiceProvider.CreateAsyncScope();
@@ -672,7 +674,7 @@ public sealed class UpdateProductCommandHandlerTests
             .BeTrue();
 
         result.Error.Code.Should()
-            .Be("Products.InvalidUpdateProductRequest");
+            .Be("Products.InvalidStatusTransition");
 
         await using AsyncServiceScope verifyScope =
             _fixture.ServiceProvider.CreateAsyncScope();
@@ -731,7 +733,7 @@ public sealed class UpdateProductCommandHandlerTests
             .BeTrue();
 
         result.Error.Code.Should()
-            .Be("Products.InvalidUpdateProductRequest");
+            .Be("Products.InvalidStatusTransition");
 
         await using AsyncServiceScope verifyScope =
             _fixture.ServiceProvider.CreateAsyncScope();
@@ -838,7 +840,7 @@ public sealed class UpdateProductCommandHandlerTests
 
         // Attributes остались прежними
         product.Attributes
-            .TryGetValue<long>("ram", out long ram)
+            .TryGetValue("ram", out long ram)
             .Should()
             .BeTrue();
 
@@ -935,7 +937,7 @@ public sealed class UpdateProductCommandHandlerTests
 
         // Attributes остались прежними
         product.Attributes
-            .TryGetValue<long>("ram", out long ram)
+            .TryGetValue("ram", out long ram)
             .Should()
             .BeTrue();
 
@@ -1035,7 +1037,7 @@ public sealed class UpdateProductCommandHandlerTests
 
         // Attributes остались прежними
         product.Attributes
-            .TryGetValue<long>("ram", out long ram)
+            .TryGetValue("ram", out long ram)
             .Should()
             .BeTrue();
 
@@ -1094,7 +1096,7 @@ public sealed class UpdateProductCommandHandlerTests
 
         // Attributes изменились
         product.Attributes
-            .TryGetValue<long>("ram", out long ram)
+            .TryGetValue("ram", out long ram)
             .Should()
             .BeTrue();
 
@@ -1273,7 +1275,7 @@ public sealed class UpdateProductCommandHandlerTests
             .Be(2m);
 
         product.Attributes
-            .TryGetValue<long>("ram", out long ram)
+            .TryGetValue("ram", out long ram)
             .Should()
             .BeTrue();
 
@@ -1447,5 +1449,166 @@ public sealed class UpdateProductCommandHandlerTests
         return await dbContext.Products
             .AsNoTracking()
             .SingleAsync(x => x.Id == productId);
+    }
+
+    [Fact]
+    public async Task UpdateProduct_ShouldReturnFailure_WhenChangingName_WhenProductIsActive()
+    {
+        // Arrange
+        await _fixture.ResetDatabaseAsync();
+
+        const string sku = "ACTIVE-NAME-SKU-001";
+        const string gtin = "1234567890123";
+
+        Guid productId = await CreateProductAsync(sku, gtin);
+        await ActivateProductAsync(productId);
+
+        await using AsyncServiceScope scope =
+            _fixture.ServiceProvider.CreateAsyncScope();
+
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        UpdateProductCommand command = CreateActiveUpdateCommand(
+            productId,
+            sku,
+            gtin,
+            name: "New Name For Active Product");   // ← CHANGED (identity)
+
+        // Act
+        Result result = await sender.Send(command);
+
+        // Assert
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Products.InvalidStatusTransition");
+
+        Product product = await GetProductAsync(productId);
+
+        // Name не изменился
+        product.Name.Should().Be("Test Product For Update");
+
+        // Lifecycle не изменился
+        product.Status.Should().Be(ProductStatus.Active);
+
+        // Остальное не тронуто
+        product.Price.Amount.Should().Be(999.99m);
+        product.Price.Currency.Should().Be("USD");
+        product.Sku.Should().Be(sku);
+        product.Gtin.Should().Be(gtin);
+    }
+
+    [Fact]
+    public async Task UpdateProduct_ShouldSucceed_WhenSkuIsNotChanged()
+    {
+        // Arrange
+        await _fixture.ResetDatabaseAsync();
+
+        const string sku = "KEEP-SKU-001";
+        const string gtin = "1234567890123";
+
+        Guid productId = await CreateProductAsync(sku, gtin);
+
+        await using AsyncServiceScope scope =
+            _fixture.ServiceProvider.CreateAsyncScope();
+
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        // SKU и Gtin — SAME, меняем Description + Price.
+        // Pre-check: if (product.Sku != normalizedSku) → false → не запускается.
+        // Ловит регрессию: pre-check без if / без p.Id != request.ProductId.
+        UpdateProductCommand command = CreateActiveUpdateCommand(
+            productId,
+            sku,
+            gtin,
+            description: "Updated description",
+            priceAmount: 1299.99m);
+
+        // Act
+        Result result = await sender.Send(command);
+
+        // Assert
+        result.IsSuccess.Should().BeTrue(
+            because: "SKU не изменился — pre-check не должен запускаться. " +
+                     "Если упало SkuAlreadyExists — self-exclusion сломан");
+
+        Product product = await GetProductAsync(productId);
+
+        product.Sku.Should().Be(sku);
+        product.Gtin.Should().Be(gtin);
+        product.Description.Should().Be("Updated description");
+        product.Price.Amount.Should().Be(1299.99m);
+        product.Status.Should().Be(ProductStatus.Draft);
+    }
+
+    [Fact]
+    public async Task UpdateProduct_ShouldReturnFailure_WhenCategoryDoesNotExist()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        Guid productId = await CreateProductAsync("FK-CAT-001", "1234567890123");
+
+        await using AsyncServiceScope scope =
+            _fixture.ServiceProvider.CreateAsyncScope();
+
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        Guid missingCategoryId = Guid.NewGuid();
+
+        UpdateProductCommand command = CreateActiveUpdateCommand(
+            productId,
+            sku: "FK-CAT-001",
+            gtin: "1234567890123",
+            categoryId: missingCategoryId);   // ← nonexistent FK
+
+        Result result = await sender.Send(command);
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Products.CategoryNotFound",
+            because: "FK violation → IDbConstraintViolationDetector → CategoryNotFound");
+
+        Product product = await GetProductAsync(productId);
+        product.CategoryId.Should().Be(_fixture.SeedData.CategoryId);
+        product.Status.Should().Be(ProductStatus.Draft);
+    }
+
+    [Fact]
+    public async Task GetProductsForAdmin_ShouldFilterByStatus_WhenStatusProvided()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        // Setup: Apple → Active, Samsung → Discontinued. Draft: Sony + TestAttributes.
+        await using (AsyncServiceScope setup = _fixture.ServiceProvider.CreateAsyncScope())
+        {
+            ECommerceDbContext db = setup.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+            Product apple = await db.Products.Include(p => p.Images)
+                .SingleAsync(p => p.Sku == "APL-IP16PRO-256");
+            apple.Activate();
+
+            Product samsung = await db.Products
+                .SingleAsync(p => p.Sku == "SAM-S25ULTRA-512");
+            samsung.Discontinue();
+
+            await db.SaveChangesAsync();
+        }
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        PaginatedResult<AdminProductListDto> result = await sender.Send(
+            new GetProductsForAdminQuery(
+                CategoryId: null,
+                BrandId: null,
+                Status: ProductStatus.Draft,
+                SearchTerm: null,
+                PageIndex: 1,
+                PageSize: 10));
+
+        result.TotalCount.Should().Be(2,
+            because: "Draft-фильтр → только Sony + TestAttributes; " +
+                     "если 4 — status не передаётся в AdminProductFilterSpec");
+
+        result.Items.Should().OnlyContain(x => x.Status == ProductStatus.Draft);
+        result.Items.Select(x => x.Sku)
+            .Should().BeEquivalentTo("SONY-XPERIA1VII-512", "TEST-ATTR-001");
     }
 }

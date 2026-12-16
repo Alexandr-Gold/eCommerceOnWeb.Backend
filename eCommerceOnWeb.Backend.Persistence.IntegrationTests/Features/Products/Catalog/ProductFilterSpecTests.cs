@@ -7,7 +7,7 @@ using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products;
+namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products.Catalog;
 [Collection(PostgresTestCollection.Name)]
 public sealed class ProductFilterSpecTests
 {

@@ -1,6 +1,6 @@
 ﻿using eCommerceOnWeb.Backend.Application.Common.Exceptions;
-using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.CreateProduct;
-using eCommerceOnWeb.Backend.Application.Features.Admin.Products.DTOs;
+using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
 using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using System.Text.Json;
 
-namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products;
+namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products.Admin.Commands;
 
 [Collection(PostgresTestCollection.Name)]
 public sealed class CreateProductCommandHandlerTests
@@ -228,13 +228,13 @@ public sealed class CreateProductCommandHandlerTests
 
         product.Attributes.Should().NotBeNull();
 
-        product.Attributes.TryGetValue<int>("ram", out int ram).Should().BeTrue();
+        product.Attributes.TryGetValue("ram", out int ram).Should().BeTrue();
         ram.Should().Be(16);
 
-        product.Attributes.TryGetValue<string>("color", out string? color).Should().BeTrue();
+        product.Attributes.TryGetValue("color", out string? color).Should().BeTrue();
         color.Should().Be("black");
 
-        product.Attributes.TryGetValue<bool>("is_refurbished", out bool isRefurbished).Should().BeTrue();
+        product.Attributes.TryGetValue("is_refurbished", out bool isRefurbished).Should().BeTrue();
         isRefurbished.Should().BeFalse();
     }
 

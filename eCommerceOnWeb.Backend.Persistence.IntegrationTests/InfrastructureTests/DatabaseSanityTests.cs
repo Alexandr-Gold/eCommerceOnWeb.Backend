@@ -1,4 +1,7 @@
-﻿using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
+﻿using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
+using eCommerceOnWeb.Backend.Domain.Aggregates.CategoryAggregate;
+using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
+using eCommerceOnWeb.Backend.Domain.Common;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
 using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
 using FluentAssertions;
@@ -39,18 +42,77 @@ public sealed class DatabaseSanityTests : IAsyncLifetime
     [Fact]
     public async Task SeedData_ShouldCreateRequiredReferenceData()
     {
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
-        ECommerceDbContext context = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+        // Arrange
+        await using AsyncServiceScope scope =
+            _fixture.ServiceProvider.CreateAsyncScope();
 
+        ECommerceDbContext context =
+            scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        // Act
         int categories = await context.Categories.CountAsync();
         int brands = await context.Brands.CountAsync();
 
-        categories.Should().BeGreaterThan(0);
-        brands.Should().BeGreaterThan(0);
+        // Assert: минимум — обе категории (Electronics, Accessories)
+        // и все 3 бренда (Apple, Samsung, Sony) из TestDataSeeder.
+        categories.Should().BeGreaterThanOrEqualTo(2,
+     because: "TestDataSeeder создаёт Electronics + Accessories");
 
-        _fixture.SeedData.CategoryId.Should().NotBeEmpty();
-        _fixture.SeedData.BrandId.Should().NotBeEmpty();
-        _fixture.SeedData.OtherCategoryId.Should().NotBeEmpty();
+        brands.Should().BeGreaterThanOrEqualTo(3,
+            because: "TestDataSeeder создаёт Apple + Samsung + Sony");
+
+        // Проверка, что SeedData.*Id указывают на РЕАЛЬНО существующие записи
+        // в БД (не устаревшие Guid после рефакторинга сидера).
+        Guid[] categoryIds =
+        [
+            _fixture.SeedData.CategoryId,
+            _fixture.SeedData.OtherCategoryId
+        ];
+
+        Guid[] brandIds =
+        [
+            _fixture.SeedData.BrandId,
+            _fixture.SeedData.SamsungBrandId,
+            _fixture.SeedData.SonyBrandId
+        ];
+
+        categoryIds.Should().OnlyContain(id => id != Guid.Empty,
+            because: "SeedData.*CategoryId должны быть заполнены");
+
+        brandIds.Should().OnlyContain(id => id != Guid.Empty,
+            because: "SeedData.*BrandId должны быть заполнены");
+
+        int existingCategories = await context.Categories
+            .CountAsync(c => categoryIds.Contains(c.Id));
+
+        existingCategories.Should().Be(categoryIds.Length,
+            because: "обе категории из SeedData должны существовать в БД " +
+                     "(иначе SeedData устарел после рефакторинга сидера)");
+
+        int existingBrands = await context.Brands
+            .CountAsync(b => brandIds.Contains(b.Id));
+
+        existingBrands.Should().Be(brandIds.Length,
+            because: "все 3 бренда из SeedData должны существовать в БД");
+
+        // Дополнительно: проверить Slug / Name (не только Id)
+        Category electronics = await context.Categories
+            .SingleAsync(c => c.Id == _fixture.SeedData.CategoryId);
+
+        electronics.Name.Should().Be("Electronics");
+        electronics.Slug.Should().Be("electronics");
+
+        Category accessories = await context.Categories
+            .SingleAsync(c => c.Id == _fixture.SeedData.OtherCategoryId);
+
+        accessories.Name.Should().Be("Accessories");
+        accessories.Slug.Should().Be("accessories");
+
+        Brand apple = await context.Brands
+            .SingleAsync(b => b.Id == _fixture.SeedData.BrandId);
+
+        apple.Name.Should().Be("Apple");
+        apple.Slug.Should().Be("apple");
     }
 
     [Fact]
@@ -80,27 +142,36 @@ public sealed class DatabaseSanityTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ResetDatabase_ShouldRestoreSeedData()
+    public async Task ResetDatabase_ShouldRemoveExtraProducts_AndRestoreSeedData()
     {
+        // Arrange: создать extra product
+        await using (AsyncServiceScope setup = _fixture.ServiceProvider.CreateAsyncScope())
+        {
+            ECommerceDbContext setupDb = setup.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+            Product extra = Product.Create(
+                name: "Extra Product", sku: "EXTRA-SKU-001", gtin: null,
+                modelNumber: "EXTRA",
+                price: Money.Create(100m, "USD"),
+                categoryId: _fixture.SeedData.CategoryId,
+                brandId: _fixture.SeedData.BrandId,
+                description: "extra", warrantyMonths: 12,
+                shippingDimensions: Dimensions.Create(1, 1, 1, 1));
+            setupDb.Products.Add(extra);
+            await setupDb.SaveChangesAsync();
+        }
+
+        // Act
         await _fixture.ResetDatabaseAsync();
 
+        // Assert: extra удалён, seeds восстановлены
         await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ECommerceDbContext context = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
-        bool categoryExists = await context.Categories.AnyAsync(x => x.Id == _fixture.SeedData.CategoryId);
-        bool brandExists = await context.Brands.AnyAsync(x => x.Id == _fixture.SeedData.BrandId);
+        (await context.Products.CountAsync()).Should().Be(4,
+            because: "Respawn TRUNCATE products, потом seed → ровно 4");
 
-        categoryExists.Should().BeTrue();
-        brandExists.Should().BeTrue();
-
-        bool appleProductExists = await context.Products.AnyAsync(x => x.Id == _fixture.SeedData.AppleProductId);
-        bool samsungProductExists = await context.Products.AnyAsync(x => x.Id == _fixture.SeedData.SamsungProductId);
-        bool sonyProductExists = await context.Products.AnyAsync(x => x.Id == _fixture.SeedData.SonyProductId);
-        bool testAttributesProductExists = await context.Products.AnyAsync(x => x.Id == _fixture.SeedData.TestAttributesProductId);
-
-        appleProductExists.Should().BeTrue();
-        samsungProductExists.Should().BeTrue();
-        sonyProductExists.Should().BeTrue();
-        testAttributesProductExists.Should().BeTrue();
+        (await context.Products.AnyAsync(p => p.Sku == "EXTRA-SKU-001")).Should().BeFalse(
+            because: "extra product должен быть удалён TRUNCATE");
     }
 }

@@ -1,11 +1,12 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Catalog.Queries.GetProducts;
+﻿using eCommerceOnWeb.Backend.Application.Common.Pagination;
+using eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProducts;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
 using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 
-namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products;
+namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products.Catalog.Queries;
 [Collection(PostgresTestCollection.Name)]
 public sealed class GetProductsWithPaginationQueryHandlerTests
 {
@@ -20,6 +21,7 @@ public sealed class GetProductsWithPaginationQueryHandlerTests
     [Fact]
     public async Task Should_Return_Only_Active_Products()
     {
+        // Arrange
         await _fixture.ResetDatabaseAsync();
 
         await using AsyncServiceScope scope =
@@ -31,12 +33,15 @@ public sealed class GetProductsWithPaginationQueryHandlerTests
         ISender sender = scope.ServiceProvider
             .GetRequiredService<ISender>();
 
+        // Активируем только Apple и Samsung — Sony и TestAttributes
+        // остаются Draft и НЕ должны вернуться в public catalog.
         await ProductTestDatabaseHelper.SetActiveAsync(
             db,
             "APL-IP16PRO-256",
             "SAM-S25ULTRA-512");
 
-        PaginatedList<ProductDto> result = await sender.Send(
+        // Act
+        PaginatedResult<ProductDto> result = await sender.Send(
             new GetProductsWithPaginationQuery(
                 CategoryId: null,
                 BrandId: null,
@@ -44,6 +49,7 @@ public sealed class GetProductsWithPaginationQueryHandlerTests
                 PageIndex: 1,
                 PageSize: 10));
 
+        // Assert
         result.TotalCount.Should().Be(2);
         result.TotalPages.Should().Be(1);
         result.Items.Should().HaveCount(2);
@@ -71,7 +77,7 @@ public sealed class GetProductsWithPaginationQueryHandlerTests
 
         await ProductTestDatabaseHelper.SetAllActiveAsync(db);
 
-        PaginatedList<ProductDto> result = await sender.Send(
+        PaginatedResult<ProductDto> result = await sender.Send(
             new GetProductsWithPaginationQuery(
                 CategoryId: null,
                 BrandId: null,
@@ -109,6 +115,7 @@ public sealed class GetProductsWithPaginationQueryHandlerTests
     [Fact]
     public async Task Should_Return_Correct_Pagination_Metadata_And_Second_Page()
     {
+        // Arrange
         await _fixture.ResetDatabaseAsync();
 
         await using AsyncServiceScope scope =
@@ -122,7 +129,8 @@ public sealed class GetProductsWithPaginationQueryHandlerTests
 
         await ProductTestDatabaseHelper.SetAllActiveAsync(db);
 
-        PaginatedList<ProductDto> result = await sender.Send(
+        // Act
+        PaginatedResult<ProductDto> result = await sender.Send(
             new GetProductsWithPaginationQuery(
                 CategoryId: null,
                 BrandId: null,
@@ -130,13 +138,21 @@ public sealed class GetProductsWithPaginationQueryHandlerTests
                 PageIndex: 2,
                 PageSize: 2));
 
-        result.PageIndex.Should().Be(2);
+        // Assert: pagination metadata
+        // PaginatedResult<T> — PageNumber (не PageIndex)
+        result.PageNumber.Should().Be(2);
+        result.PageSize.Should().Be(2);
         result.TotalCount.Should().Be(4);
         result.TotalPages.Should().Be(2);
 
         result.HasPreviousPage.Should().BeTrue();
         result.HasNextPage.Should().BeFalse();
 
+        // Page 2 (size 2): items[2..3] после sort by Name:
+        //   [0] Apple iPhone 16 Pro 256GB
+        //   [1] Samsung Galaxy S25 Ultra 512GB
+        //   [2] Sony Xperia 1 VII 512GB        ← page 2
+        //   [3] Test Attributes Smartphone     ← page 2
         result.Items.Should().HaveCount(2);
 
         result.Items.Select(x => x.Sku)
@@ -146,3 +162,4 @@ public sealed class GetProductsWithPaginationQueryHandlerTests
                 "TEST-ATTR-001");
     }
 }
+
