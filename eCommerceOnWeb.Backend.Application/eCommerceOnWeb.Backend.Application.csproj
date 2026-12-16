@@ -21,12 +21,12 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Features\Admin\Products\Commands\ActivateProduct\" />
-    <Folder Include="Features\Admin\Products\Commands\DeactivateProduct\" />
-    <Folder Include="Features\Admin\Products\Commands\DeleteProduct\" />
-    <Folder Include="Features\Admin\Products\Commands\DiscontinueProduct\" />
-    <Folder Include="Features\Admin\Products\Commands\UploadProductImage\" />
-    <Folder Include="Features\Admin\Products\Mapping\" />
+    <Folder Include="Features\Products\Admin\Commands\ActivateProduct\" />
+    <Folder Include="Features\Products\Admin\Commands\DeactivateProduct\" />
+    <Folder Include="Features\Products\Admin\Commands\DeleteProduct\" />
+    <Folder Include="Features\Products\Admin\Commands\DiscontinueProduct\" />
+    <Folder Include="Features\Products\Admin\Commands\UploadProductImage\" />
+    <Folder Include="Features\Products\Mapping\" />
   </ItemGroup>
 
 </Project>

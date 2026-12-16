@@ -1,5 +1,5 @@
 ﻿using eCommerceOnWeb.Backend.Application.Common.Behaviors;
-using eCommerceOnWeb.Backend.Application.Features.Admin.Products.Commands.CreateProduct;
+using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.CreateProduct;
 using FluentValidation;
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
