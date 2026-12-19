@@ -282,7 +282,58 @@ public sealed class AddProductImageCommandHandlerTests
         await act.Should().ThrowAsync<ValidationException>();
     }
 
-    private async Task<Guid> CreateProductAsync(string sku)
+    [Fact]
+    public async Task AddProductImage_ShouldReturnDeleted_WhenProductIsSoftDeleted()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        Guid productId = await CreateProductAsync("IMG-DELETED-001", initialStock: 0);
+
+
+        await using (AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope())
+        {
+            ECommerceDbContext db = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+            Product product = await db.Products.SingleAsync(p => p.Id == productId);
+
+            product.Delete();
+
+            await db.SaveChangesAsync();
+        }
+
+        await using AsyncServiceScope actScope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = actScope.ServiceProvider.GetRequiredService<ISender>();
+
+        Result<Guid> result = await sender.Send(new AddProductImageCommand(
+            productId,
+            "products/deleted-product-image.webp",
+            "Image for soft-deleted product",
+            DisplayOrder: 0,
+            IsMain: false));
+
+        // Ожидаем 422 Products.Deleted — симметрия с UploadProductImageCommandHandler.
+        // Код приходит из ProductErrors.FromDomainException(ex) — см. проверку ниже.
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Products.Deleted");
+
+        // Изображение не добавилось.
+        await using AsyncServiceScope verifyScope = _fixture.ServiceProvider.CreateAsyncScope();
+        ECommerceDbContext verifyDb = verifyScope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        // IgnoreQueryFilters нужен, чтобы увидеть soft-deleted продукт в проверке.
+        Product? reloaded = await verifyDb.Products
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(p => p.Images)
+            .SingleOrDefaultAsync(p => p.Id == productId);
+
+        reloaded.Should().NotBeNull();
+        reloaded!.Images.Should().BeEmpty();
+    }
+
+    private async Task<Guid> CreateProductAsync(
+        string sku,
+        int initialStock = 10)
     {
         await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
@@ -302,7 +353,7 @@ public sealed class AddProductImageCommandHandlerTests
             DimHeightCm: 20m,
             DimDepthCm: 5m,
             DimWeightKg: 1.5m,
-            InitialStock: 10,
+            InitialStock: initialStock,
             Attributes: Array.Empty<ProductAttributeDto>());
 
         Result<Guid> result = await sender.Send(command);

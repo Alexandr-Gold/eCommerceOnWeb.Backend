@@ -8,6 +8,17 @@ using Microsoft.EntityFrameworkCore;
 
 namespace eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.AddProductImage;
 
+/// <summary>
+/// Низкоуровневый handler добавления изображения к продукту.
+/// Принимает готовый <see cref="AddProductImageCommand.StorageKey"/> — файл
+/// уже загружен в S3 клиентом (presigned URL, bulk-import, миграция, seed).
+///
+/// Для multipart-загрузки через API используйте
+/// <see cref="UploadProductImageCommandHandler"/>: он сам загружает файл в S3
+/// через IStorageService и генерирует StorageKey.
+///
+/// См. также: <see cref="AddProductImageCommand"/>.
+/// </summary>
 public sealed class AddProductImageCommandHandler
     : IRequestHandler<AddProductImageCommand, Result<Guid>>
 {
@@ -22,15 +33,18 @@ public sealed class AddProductImageCommandHandler
         _constraintDetector = constraintDetector;
     }
 
+    // IgnoreQueryFilters нужен для симметрии с UploadProductImageCommandHandler:
+    // soft-deleted продукт должен находиться, чтобы AddImage мог бросить
+    // DomainException → 422 Products.Deleted (а не 404 NotFound).
     public async Task<Result<Guid>> Handle(
         AddProductImageCommand request,
         CancellationToken cancellationToken)
     {
         Product? product = await _context.Products
+            .IgnoreQueryFilters()
             .Include(p => p.Images)
             .FirstOrDefaultAsync(
-                p => p.Id == request.ProductId,
-                cancellationToken);
+                    p => p.Id == request.ProductId, cancellationToken);
 
         if (product is null)
         {
