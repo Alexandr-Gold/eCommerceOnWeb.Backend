@@ -31,8 +31,12 @@ internal sealed class TestServiceProvider : IAsyncDisposable
         services.AddPersistence(configuration);
 
         // Заменяем production StorageService тестовой реализацией.
+        // Singleton: actScope и verifyScope должны видеть одно и то же состояние «бакета»,
+        // а фикстура могла очищать его через Clear() между тестами.
         services.RemoveAll<IStorageService>();
-        services.AddScoped<IStorageService, TestStorageService>();
+        services.AddSingleton<TestStorageService>();
+        services.AddSingleton<IStorageService>(sp =>
+            sp.GetRequiredService<TestStorageService>());
 
         _root = services.BuildServiceProvider(new ServiceProviderOptions
         {
@@ -42,6 +46,9 @@ internal sealed class TestServiceProvider : IAsyncDisposable
     }
 
     public AsyncServiceScope CreateAsyncScope() => _root.CreateAsyncScope();
+
+    public TestStorageService StorageService =>
+        _root.GetRequiredService<TestStorageService>();
 
     public ValueTask DisposeAsync() => _root.DisposeAsync();
 }

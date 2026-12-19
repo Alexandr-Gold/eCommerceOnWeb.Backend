@@ -521,7 +521,7 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
     // Guards
     // ──────────────────────────────────────────────────────────────
 
-    private void EnsurePresentationEditable()
+    public void EnsurePresentationEditable()
     {
         ThrowIfDeleted();
         ThrowIfDiscontinued();
@@ -560,7 +560,11 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
     // ──────────────────────────────────────────────────────────────
 
     private void SortImages() =>
-        _images.Sort((x, y) => x.DisplayOrder.CompareTo(y.DisplayOrder));
+    _images.Sort((x, y) =>
+    {
+        int orderComparison = x.DisplayOrder.CompareTo(y.DisplayOrder);
+        return orderComparison != 0 ? orderComparison : x.Id.CompareTo(y.Id);
+    });
 
     private static string NormalizeName(string? name)
     {

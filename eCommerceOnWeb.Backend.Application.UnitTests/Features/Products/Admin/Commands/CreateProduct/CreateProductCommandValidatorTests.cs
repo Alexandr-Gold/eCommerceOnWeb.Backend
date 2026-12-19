@@ -4,7 +4,7 @@ using FluentAssertions;
 using FluentValidation.Results;
 using System.Text.Json;
 
-namespace eCommerceOnWeb.Backend.Application.UnitTests.Features.Products.Commands.CreateProduct;
+namespace eCommerceOnWeb.Backend.Application.UnitTests.Features.Products.Admin.Commands.CreateProduct;
 
 public sealed class CreateProductCommandValidatorTests
 {

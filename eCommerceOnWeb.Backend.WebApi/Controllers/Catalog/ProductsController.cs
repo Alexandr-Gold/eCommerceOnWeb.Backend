@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace eCommerceOnWeb.Backend.WebApi.Controllers.Catalog;
 
+[Route("api/catalog/products")]
 public class ProductsController : ApiControllerBase
 {
     /// <summary>

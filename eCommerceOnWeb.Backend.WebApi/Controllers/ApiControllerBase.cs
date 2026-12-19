@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Domain.Common;
+using eCommerceOnWeb.Backend.Domain.Common;
 using eCommerceOnWeb.Backend.WebApi.Extensions;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Mvc;
 namespace eCommerceOnWeb.Backend.WebApi.Controllers;
 
 [ApiController]
-[Route("api/[controller]")]
 public abstract class ApiControllerBase : ControllerBase
 {
     private IMediator? _mediator;
@@ -70,7 +69,7 @@ public abstract class ApiControllerBase : ControllerBase
     /// 409 - Conflict (unique constraint).
     /// 422 - Business rule violation.
     /// 500 - Infrastructure failure.
-    ///
+    /// 502 - Bad Gateway — S3 / внешний storage.
     /// При добавлении новых ProductErrors необходимо
     /// дополнить данный метод.
     /// </summary>
@@ -118,6 +117,13 @@ public abstract class ApiControllerBase : ControllerBase
 
             "Products.PersistenceError"
                 => StatusCodes.Status500InternalServerError,
+
+            // -----------------------------
+            // 502
+            // -----------------------------
+
+            "Products.StorageUploadFailed"
+                 => StatusCodes.Status502BadGateway,
 
             // -----------------------------
             // 400

@@ -1,9 +1,11 @@
 ﻿using Amazon.S3;
 using Amazon.S3.Model;
+using eCommerceOnWeb.Backend.Application.Common.Exceptions;
 using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using eCommerceOnWeb.Backend.Application.Common.Models;
 using eCommerceOnWeb.Backend.Persistence.Options;
 using Microsoft.Extensions.Options;
+using System.Net;
 using System.Text.RegularExpressions;
 
 namespace eCommerceOnWeb.Backend.Persistence.Services;
@@ -47,7 +49,15 @@ public sealed class GarageStorageService : IStorageService
             UseChunkEncoding = false
         };
 
-        await _s3.PutObjectAsync(request, cancellationToken);
+        try
+        {
+            await _s3.PutObjectAsync(request, cancellationToken);
+        }
+        catch (AmazonS3Exception ex)
+        {
+            throw new StorageException(
+                $"S3 upload failed: {ex.Message}", ex);
+        }
 
         return new StorageUploadResult(
             storageKey,
@@ -111,5 +121,69 @@ public sealed class GarageStorageService : IStorageService
             folder = "products";
 
         return folder.ToLowerInvariant();
+    }
+
+    public async Task DeleteAsync(
+        string storageKey,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(storageKey))
+            throw new ArgumentException(
+                "Storage key cannot be empty.",
+                nameof(storageKey));
+
+        DeleteObjectRequest request = new()
+        {
+            BucketName = _settings.BucketName,
+            Key = storageKey.TrimStart('/')
+        };
+
+        try
+        {
+            await _s3.DeleteObjectAsync(request, cancellationToken);
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            // S3 DeleteObject идемпотентен по спецификации (204 даже для
+            // несуществующего ключа), но Garage/MinIO в отдельных случаях
+            // могут вернуть 404 — считаем успехом. Это важно для cleanup-job:
+            // повторный вызов DeleteAsync не должен падать.
+        }
+        catch (AmazonS3Exception ex)
+        {
+            throw new StorageException(
+                $"S3 delete failed: {ex.Message}", ex);
+        }
+    }
+
+    public async Task<bool> ExistsAsync(
+        string storageKey,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(storageKey))
+            throw new ArgumentException(
+                "Storage key cannot be empty.",
+                nameof(storageKey));
+
+        GetObjectMetadataRequest request = new()
+        {
+            BucketName = _settings.BucketName,
+            Key = storageKey.TrimStart('/')
+        };
+
+        try
+        {
+            await _s3.GetObjectMetadataAsync(request, cancellationToken);
+            return true;
+        }
+        catch (AmazonS3Exception ex) when (ex.StatusCode == HttpStatusCode.NotFound)
+        {
+            return false;
+        }
+        catch (AmazonS3Exception ex)
+        {
+            throw new StorageException(
+                $"S3 metadata check failed: {ex.Message}", ex);
+        }
     }
 }

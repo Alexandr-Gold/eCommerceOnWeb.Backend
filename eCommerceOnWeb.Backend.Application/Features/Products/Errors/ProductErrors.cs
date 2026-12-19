@@ -66,4 +66,9 @@ public static class ProductErrors
 
     public static Error FromDomainException(DomainException exception) =>
         Error.Create(exception.Code, exception.Message);
+
+    public static Error StorageUploadFailed(string message) =>
+    new(
+        "Products.StorageUploadFailed",
+        $"Не удалось загрузить изображение: {message}");
 }

@@ -3,7 +3,7 @@ using eCommerceOnWeb.Backend.Persistence.Contexts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
-namespace eCommerceOnWeb.Backend.Persistence.Seed;
+namespace eCommerceOnWeb.Backend.Persistence.Services.Seed;
 
 public static class BrandSeeder
 {

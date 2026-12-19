@@ -1,4 +1,5 @@
-﻿using eCommerceOnWeb.Backend.Persistence.Contexts;
+﻿using eCommerceOnWeb.Backend.Application.Common.Interfaces;
+using eCommerceOnWeb.Backend.Persistence.Contexts;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -54,6 +55,21 @@ public sealed class PostgresTestDatabaseFixture : IAsyncLifetime
         await connection.OpenAsync();
 
         await _respawner.ResetAsync(connection);
+
+        // Сбросить in-memory «бакет» TestStorageService — иначе orphan-ключи
+        // копятся между тестами (при singleton-регистрации TestStorageService).
+        // GetService (не GetRequiredService) — чтобы не падать, если в будущем
+        // регистрацию storage поменяют.
+        await using (AsyncServiceScope storageScope = ServiceProvider.CreateAsyncScope())
+        {
+            IStorageService? storage =
+                storageScope.ServiceProvider.GetService<IStorageService>();
+
+            if (storage is TestStorageService testStorage)
+            {
+                testStorage.Clear();
+            }
+        }
 
         SeedData = await SeedDatabaseAsync();
     }

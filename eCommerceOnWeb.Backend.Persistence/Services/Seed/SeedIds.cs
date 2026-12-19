@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Persistence.Seed;
+﻿namespace eCommerceOnWeb.Backend.Persistence.Services.Seed;
 
 public static class SeedIds
 {

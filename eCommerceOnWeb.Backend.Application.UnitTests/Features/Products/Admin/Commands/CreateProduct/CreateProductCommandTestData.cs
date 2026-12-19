@@ -2,7 +2,7 @@
 using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
 using System.Text.Json;
 
-namespace eCommerceOnWeb.Backend.Application.UnitTests;
+namespace eCommerceOnWeb.Backend.Application.UnitTests.Features.Products.Admin.Commands.CreateProduct;
 internal static class CreateProductCommandTestData
 {
     public static CreateProductCommand ValidCreateCommand()

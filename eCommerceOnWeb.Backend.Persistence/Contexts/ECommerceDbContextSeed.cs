@@ -1,6 +1,6 @@
 ﻿using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.CategoryAggregate;
-using eCommerceOnWeb.Backend.Persistence.Seed;
+using eCommerceOnWeb.Backend.Persistence.Services.Seed;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
