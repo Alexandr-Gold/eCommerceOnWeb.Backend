@@ -47,15 +47,15 @@ using (IServiceScope scope = app.Services.CreateScope())
 
     if (app.Environment.IsDevelopment())
     {
-        // Миграции — только dev. Prod: `dotnet ef database update` в pipeline.
+        // РњРёРіСЂР°С†РёРё вЂ” С‚РѕР»СЊРєРѕ dev. Prod: `dotnet ef database update` РІ pipeline.
         await context.Database.MigrateAsync();
     }
 
-    // Справочники — всегда (prod + dev).
+    // РЎРїСЂР°РІРѕС‡РЅРёРєРё вЂ” РІСЃРµРіРґР° (prod + dev).
     await ECommerceDbContextSeed.SeedReferenceDataAsync(
         context, loggerFactory);
 
-    // Демо-данные — только dev.
+    // Р”РµРјРѕ-РґР°РЅРЅС‹Рµ вЂ” С‚РѕР»СЊРєРѕ dev.
     if (app.Environment.IsDevelopment())
     {
         await ECommerceDbContextSeed.SeedDemoDataAsync(

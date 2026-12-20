@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Domain.Exceptions;
+using eCommerceOnWeb.Backend.Domain.Exceptions;
 
 namespace eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 

@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Interfaces;
+using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.CategoryAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;

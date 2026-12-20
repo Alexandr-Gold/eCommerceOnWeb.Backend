@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
+namespace eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 
 /*
  * ProductStatus описывает жизненный цикл товара.

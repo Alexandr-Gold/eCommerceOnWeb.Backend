@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProducts;
+namespace eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProducts;
 public sealed record ProductDto(
     Guid Id,
     string Name,

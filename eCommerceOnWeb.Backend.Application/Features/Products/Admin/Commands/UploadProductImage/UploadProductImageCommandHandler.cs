@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Exceptions;
+using eCommerceOnWeb.Backend.Application.Common.Exceptions;
 using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using eCommerceOnWeb.Backend.Application.Common.Models;
 using eCommerceOnWeb.Backend.Application.Features.Products.Errors;

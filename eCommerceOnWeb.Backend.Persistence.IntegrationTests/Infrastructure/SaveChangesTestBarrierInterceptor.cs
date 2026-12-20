@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
 internal sealed class SaveChangesTestBarrierInterceptor

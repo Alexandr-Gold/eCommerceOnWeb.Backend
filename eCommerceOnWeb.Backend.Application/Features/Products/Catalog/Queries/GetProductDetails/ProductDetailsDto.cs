@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProductDetails;
+namespace eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProductDetails;
 
 // Главное DTO ответа
 public record ProductDetailsDto(

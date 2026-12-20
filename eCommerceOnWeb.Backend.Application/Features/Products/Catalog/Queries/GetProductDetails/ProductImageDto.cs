@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProductDetails;
+namespace eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProductDetails;
 
 // DTO картинки с URL
 public record ProductImageDto(

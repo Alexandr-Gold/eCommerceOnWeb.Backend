@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Application.Features.Products.Errors;
+namespace eCommerceOnWeb.Backend.Application.Features.Products.Errors;
 
 public static class ProductConstraintNames
 {

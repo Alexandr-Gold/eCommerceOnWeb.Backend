@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Domain.Exceptions;
+namespace eCommerceOnWeb.Backend.Domain.Exceptions;
 
 public sealed class DomainException : Exception
 {

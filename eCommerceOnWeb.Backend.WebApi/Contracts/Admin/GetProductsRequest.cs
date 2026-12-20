@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
+using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 
 namespace eCommerceOnWeb.Backend.WebApi.Contracts.Admin;
 

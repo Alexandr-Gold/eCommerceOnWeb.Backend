@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
+namespace eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 public static class ProductConstraints
 {
     public const int NameMaxLength = 250;

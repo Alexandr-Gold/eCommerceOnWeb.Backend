@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
+namespace eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 
 /*
 * ProductStatusExtensions содержит простые правила работы со статусом.

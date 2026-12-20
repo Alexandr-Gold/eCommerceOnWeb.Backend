@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
+using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using eCommerceOnWeb.Backend.Domain.Exceptions;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
 using Microsoft.EntityFrameworkCore;

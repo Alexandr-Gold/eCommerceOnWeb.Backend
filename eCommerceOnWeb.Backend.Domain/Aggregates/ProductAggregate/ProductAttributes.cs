@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Domain.Exceptions;
+using eCommerceOnWeb.Backend.Domain.Exceptions;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 

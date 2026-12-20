@@ -1,4 +1,4 @@
-﻿//namespace eCommerceOnWeb.Backend.Domain.Aggregates.OrderAggregate
+//namespace eCommerceOnWeb.Backend.Domain.Aggregates.OrderAggregate
 //{
 //    public record Money
 //    {

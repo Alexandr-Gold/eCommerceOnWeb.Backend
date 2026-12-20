@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Domain.Common;
+namespace eCommerceOnWeb.Backend.Domain.Common;
 
 public sealed record Error(string Code, string Message)
 {

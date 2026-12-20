@@ -1,4 +1,4 @@
-﻿using Npgsql;
+using Npgsql;
 using Respawn;
 
 namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;

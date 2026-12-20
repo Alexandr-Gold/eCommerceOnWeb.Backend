@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Pagination;
+using eCommerceOnWeb.Backend.Application.Common.Pagination;
 using MediatR;
 
 namespace eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProducts;

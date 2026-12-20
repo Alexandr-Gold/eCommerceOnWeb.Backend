@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Models;
+using eCommerceOnWeb.Backend.Application.Common.Models;
 
 namespace eCommerceOnWeb.Backend.Application.Common.Interfaces;
 

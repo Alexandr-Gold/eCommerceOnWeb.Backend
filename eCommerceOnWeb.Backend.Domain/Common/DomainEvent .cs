@@ -1,4 +1,4 @@
-﻿using MediatR;
+using MediatR;
 using System.Text.Json.Serialization;
 
 namespace eCommerceOnWeb.Backend.Domain.Common;

@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Products.Specifications;
+using eCommerceOnWeb.Backend.Application.Features.Products.Specifications;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using eCommerceOnWeb.Backend.Domain.Common;
 using eCommerceOnWeb.Backend.Domain.Common.Interfaces;

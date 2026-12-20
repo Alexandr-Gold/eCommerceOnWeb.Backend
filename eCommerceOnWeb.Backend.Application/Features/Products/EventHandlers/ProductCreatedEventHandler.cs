@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate.Events;
+using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate.Events;
 using MediatR;
 using Microsoft.Extensions.Logging;
 

@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application;
+using eCommerceOnWeb.Backend.Application;
 using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;

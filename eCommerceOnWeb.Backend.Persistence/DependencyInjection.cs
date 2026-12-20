@@ -1,4 +1,4 @@
-﻿using Amazon.S3;
+using Amazon.S3;
 using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using eCommerceOnWeb.Backend.Domain.Common.Interfaces;
 using eCommerceOnWeb.Backend.Persistence.Common;

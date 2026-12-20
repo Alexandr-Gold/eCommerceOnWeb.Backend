@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Interfaces;
+using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using eCommerceOnWeb.Backend.Application.Common.Models;
 using System.Collections.Concurrent;
 

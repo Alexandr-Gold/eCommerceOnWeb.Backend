@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
+using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using FluentAssertions;
 
 namespace eCommerceOnWeb.Backend.Domain.UnitTests.Aggregates.ProductAggregate;

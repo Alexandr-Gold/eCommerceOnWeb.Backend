@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Persistence.Options;
+namespace eCommerceOnWeb.Backend.Persistence.Options;
 public sealed class StorageSettings
 {
     public const string SectionName = "StorageSettings";

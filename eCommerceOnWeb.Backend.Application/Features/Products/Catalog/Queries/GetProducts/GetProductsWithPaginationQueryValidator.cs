@@ -1,4 +1,4 @@
-﻿using FluentValidation;
+using FluentValidation;
 
 namespace eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProducts;
 

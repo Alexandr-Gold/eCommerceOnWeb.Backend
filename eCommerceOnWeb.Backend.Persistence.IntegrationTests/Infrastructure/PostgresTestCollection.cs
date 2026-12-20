@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
+namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
 
 [CollectionDefinition(
     Name,

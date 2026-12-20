@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Application.Common.Pagination;
+namespace eCommerceOnWeb.Backend.Application.Common.Pagination;
 
 public sealed record PaginatedResult<T>
 {

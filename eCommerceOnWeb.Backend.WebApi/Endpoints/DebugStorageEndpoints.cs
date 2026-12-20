@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Interfaces;
+using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using eCommerceOnWeb.Backend.Persistence.Options;
 using Microsoft.Extensions.Options;
 

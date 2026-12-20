@@ -1,4 +1,4 @@
-﻿using System.Text.Json;
+using System.Text.Json;
 
 namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
 internal static class JsonTestHelper

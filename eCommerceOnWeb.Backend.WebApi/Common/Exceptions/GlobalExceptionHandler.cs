@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Exceptions;
+using eCommerceOnWeb.Backend.Application.Common.Exceptions;
 using eCommerceOnWeb.Backend.Domain.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;

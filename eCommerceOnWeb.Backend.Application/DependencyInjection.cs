@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Behaviors;
+using eCommerceOnWeb.Backend.Application.Common.Behaviors;
 using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.CreateProduct;
 using FluentValidation;
 using MediatR;

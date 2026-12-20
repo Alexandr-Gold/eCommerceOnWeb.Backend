@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Domain.Common;
+namespace eCommerceOnWeb.Backend.Domain.Common;
 
 /// <summary>
 /// Базовый класс для всех сущностей с поддержкой аудита и Soft Delete.

@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Interfaces;
+using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using eCommerceOnWeb.Backend.Application.Common.Pagination;
 using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
 using eCommerceOnWeb.Backend.Application.Features.Products.Specifications;

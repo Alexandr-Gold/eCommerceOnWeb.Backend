@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
+using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
 
 namespace eCommerceOnWeb.Backend.WebApi.Contracts.Admin;
 

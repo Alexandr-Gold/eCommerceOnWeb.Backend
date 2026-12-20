@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Exceptions;
+using eCommerceOnWeb.Backend.Application.Common.Exceptions;
 using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.CreateProduct;
 using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;

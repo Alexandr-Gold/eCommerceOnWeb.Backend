@@ -3,8 +3,8 @@ using System.Collections.ObjectModel;
 namespace eCommerceOnWeb.Backend.Application.Common.Exceptions;
 
 /// <summary>
-/// Исключение, содержащее ошибки валидации входного запроса.
-/// Генерируется ValidationBehavior и обрабатывается GlobalExceptionHandler.
+/// РСЃРєР»СЋС‡РµРЅРёРµ, СЃРѕРґРµСЂР¶Р°С‰РµРµ РѕС€РёР±РєРё РІР°Р»РёРґР°С†РёРё РІС…РѕРґРЅРѕРіРѕ Р·Р°РїСЂРѕСЃР°.
+/// Р“РµРЅРµСЂРёСЂСѓРµС‚СЃСЏ ValidationBehavior Рё РѕР±СЂР°Р±Р°С‚С‹РІР°РµС‚СЃСЏ GlobalExceptionHandler.
 /// </summary>
 public sealed class ValidationException : Exception
 {

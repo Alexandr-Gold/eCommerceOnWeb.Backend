@@ -1,4 +1,4 @@
-﻿using eCommerceOnWeb.Backend.Application.Common.Pagination;
+using eCommerceOnWeb.Backend.Application.Common.Pagination;
 using eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProducts;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
 using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;

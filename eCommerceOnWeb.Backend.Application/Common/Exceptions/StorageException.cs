@@ -1,4 +1,4 @@
-﻿namespace eCommerceOnWeb.Backend.Application.Common.Exceptions;
+namespace eCommerceOnWeb.Backend.Application.Common.Exceptions;
 /// <summary>
 /// Инфраструктурная ошибка storage (S3 / сеть). Application не знает
 /// про AmazonS3Exception — GarageStorageService оборачивает.

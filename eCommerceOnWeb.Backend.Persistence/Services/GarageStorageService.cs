@@ -1,4 +1,4 @@
-﻿using Amazon.S3;
+using Amazon.S3;
 using Amazon.S3.Model;
 using eCommerceOnWeb.Backend.Application.Common.Exceptions;
 using eCommerceOnWeb.Backend.Application.Common.Interfaces;
