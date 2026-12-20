@@ -135,15 +135,76 @@ public sealed class UploadProductImageCommandHandlerTests
             DisplayOrder: 0,
             IsMain: false));
 
+        TestStorageService storage = _fixture.ServiceProvider.StorageService;
+
+        storage.Count.Should().Be(0, "в бакете не должно остаться файлов");
+        storage.UploadAttempts.Should().Be(0,
+            "EnsurePresentationEditable бросил до UploadAsync — S3 не должен быть тронут");
+
         // Ожидаем 422 Products.Deleted — симметрия с AddProductImageCommandHandlerTests.
         // Файл в S3 НЕ загружен: EnsurePresentationEditable() вызван до UploadAsync.
         result.IsFailure.Should().BeTrue();
         result.Error.Code.Should().Be("Products.Deleted");
     }
 
+    [Fact]
+    public async Task Upload_ShouldDeleteOrphanFromStorage_WhenSaveChangesIsCancelled()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        Guid productId = await CreateProductAsync("UPLOAD-ORPHAN-001");
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+        SaveChangesTestBarrier barrier = scope.ServiceProvider.GetRequiredService<SaveChangesTestBarrier>();
+        TestStorageService storage = _fixture.ServiceProvider.StorageService;
+
+        using CancellationTokenSource cts = new();
+        await using MemoryStream stream = new("fake-jpg-bytes"u8.ToArray());
+
+        UploadProductImageCommand command = new(
+            productId, stream, "orphan.jpg", "image/jpeg",
+            "Orphan test", 0, IsMain: true);
+
+        // Arm(2): handler (arrival 1) + Signal будет сеттиться только если придёт
+        // второй участник. В этом тесте второго нет — handler ждёт до cts.Cancel().
+        barrier.Arm(participantCount: 2, timeout: TimeSpan.FromSeconds(5));
+
+        try
+        {
+            Task firstArrival = barrier.WaitForFirstArrivalAsync();
+            Task<Result<Guid>> sendTask = sender.Send(command, cts.Token);
+
+            // 1. Ждём, пока файл физически попадёт в TestStorageService
+            await storage.UploadCompleted.WaitAsync(TimeSpan.FromSeconds(5));
+            storage.Count.Should().Be(1, "файл должен быть загружен в S3 до SaveChangesAsync");
+
+            // 2. Ждём, пока handler дойдёт до SavingChangesAsync (arrival 1)
+            await firstArrival.WaitAsync(TimeSpan.FromSeconds(5));
+
+            // 3. Отменяем клиентский токен — handler's WaitAsync(Signal, cts.Token)
+            //    проснётся с OCE, не дожидаясь второго участника
+            cts.Cancel();
+
+            // 4. Проверяем, что исключение отмены проброшено наружу
+            Exception? ex = await Record.ExceptionAsync(() => sendTask);
+            ex.Should().NotBeNull();
+            ex!.Should().Match<Exception>(e =>
+                e is OperationCanceledException
+                || (e is DbUpdateException && e.GetBaseException() is OperationCanceledException));
+
+            // 5. Главное: компенсация удалила загруженный файл из S3
+            storage.Count.Should().Be(0, "orphan-файл должен быть удалён из S3 при отмене");
+        }
+        finally
+        {
+            barrier.Disarm();
+        }
+    }
+
     private async Task<Guid> CreateProductAsync(
-        string sku,
-        int initialStock = 10)
+       string sku,
+       int initialStock = 10)
     {
         await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
         ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();

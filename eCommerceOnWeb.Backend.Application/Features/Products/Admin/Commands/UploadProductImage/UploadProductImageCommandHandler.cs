@@ -14,6 +14,12 @@ namespace eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.Up
 public sealed class UploadProductImageCommandHandler
     : IRequestHandler<UploadProductImageCommand, Result<Guid>>
 {
+    // Ограниченный таймаут на компенсацию (удаление орфана в S3):
+    // - не зависит от отмены запроса клиентом — компенсация всегда доводится;
+    // - не залипает при graceful shutdown дольше 5 с (а не ShutdownTimeout 30 с);
+    // - 5 с — с запасом для self-hosted Garage; при облачном S3 с p99 > 2 с — увеличить.
+    private static readonly TimeSpan OrphanCleanupTimeout = TimeSpan.FromSeconds(5);
+
     private readonly IECommerceDbContext _context;
     private readonly IStorageService _storageService;
     private readonly ILogger<UploadProductImageCommandHandler> _logger;
@@ -99,32 +105,27 @@ public sealed class UploadProductImageCommandHandler
             // Сюда попадут только редкие случаи: race по StorageKey в памяти
             // (практически невозможно — ключ GUID от GenerateStorageKey).
             // AltText / DisplayOrder / deleted / discontinued уже отсеяны выше.
-            // Best-effort удаляем орфан из S3.
+            // Best-effort удаляем орфан из S3 (bounded timeout, не зависит от
+            // отмены клиентом).
             _logger.LogWarning(ex,
                 "Domain guard failed after S3 upload for product {ProductId}, " +
                 "cleaning orphan {StorageKey}",
                 request.ProductId, upload.StorageKey);
 
-            await TryDeleteOrphanAsync(
-                upload.StorageKey,
-                request.ProductId,
-                cancellationToken);
+            await TryDeleteOrphanAsync(upload.StorageKey, request.ProductId);
 
             return Result<Guid>.Failure(ProductErrors.FromDomainException(ex));
         }
         catch (OperationCanceledException)
         {
-            // SaveChangesAsync отменён — орфан в S3. Удаляем с CancellationToken.None,
-            // иначе DeleteAsync сам немедленно отменится, и орфан останется.
+            // SaveChangesAsync отменён — орфан в S3. Компенсация со своим
+            // bounded timeout (не зависит от клиентского токена).
             _logger.LogInformation(
                 "Upload cancelled after S3 upload for product {ProductId}, " +
                 "cleaning orphan {StorageKey}",
                 request.ProductId, upload.StorageKey);
 
-            await TryDeleteOrphanAsync(
-                upload.StorageKey,
-                request.ProductId,
-                CancellationToken.None);
+            await TryDeleteOrphanAsync(upload.StorageKey, request.ProductId);
 
             throw;
         }
@@ -138,28 +139,34 @@ public sealed class UploadProductImageCommandHandler
                 "cleaning orphan {StorageKey}",
                 request.ProductId, upload.StorageKey);
 
-            await TryDeleteOrphanAsync(
-                upload.StorageKey,
-                request.ProductId,
-                cancellationToken);
+            await TryDeleteOrphanAsync(upload.StorageKey, request.ProductId);
 
             return Result<Guid>.Failure(ProductErrors.PersistenceError());
         }
     }
 
     /// <summary>
-    /// Best-effort удаление орфан-файла из S3. Ошибки удаления не пробрасываются —
-    /// исходная ошибка (DomainException / DbUpdateException / отмена) важнее.
-    /// Если удалить не удалось — орфан подберёт cleanup-job (отдельный PR).
+    /// Best-effort удаление орфан-файла из S3.
+    ///
+    /// Использует собственный <see cref="CancellationTokenSource"/> с таймаутом
+    /// <see cref="OrphanCleanupTimeout"/>:
+    /// - не зависит от отмены запроса клиентом (компенсация доводится до конца);
+    /// - ограничивает время компенсации при graceful shutdown (не держит хост
+    ///   до ShutdownTimeout).
+    ///
+    /// Ошибки удаления не пробрасываются — исходная ошибка (DomainException /
+    /// DbUpdateException / отмена) важнее. Если удалить не удалось — орфан
+    /// подберёт cleanup-job (отдельный PR).
     /// </summary>
     private async Task TryDeleteOrphanAsync(
         string storageKey,
-        Guid productId,
-        CancellationToken cancellationToken)
+        Guid productId)
     {
+        using CancellationTokenSource cts = new(OrphanCleanupTimeout);
+
         try
         {
-            await _storageService.DeleteAsync(storageKey, cancellationToken);
+            await _storageService.DeleteAsync(storageKey, cts.Token);
 
             _logger.LogInformation(
                 "Orphan {StorageKey} deleted for product {ProductId}",
@@ -175,9 +182,10 @@ public sealed class UploadProductImageCommandHandler
         }
         catch (OperationCanceledException)
         {
-            // Не пробрасываем — исходная операция уже отменяется / падает.
+            // Сработал 5-секундный предохранитель (или внутренний таймаут S3 SDK).
+            // Orphan подберёт cleanup-job.
             _logger.LogWarning(
-                "Orphan {StorageKey} deletion cancelled for product {ProductId} — " +
+                "Orphan {StorageKey} deletion timed out for product {ProductId} — " +
                 "cleanup-job required",
                 storageKey, productId);
         }
