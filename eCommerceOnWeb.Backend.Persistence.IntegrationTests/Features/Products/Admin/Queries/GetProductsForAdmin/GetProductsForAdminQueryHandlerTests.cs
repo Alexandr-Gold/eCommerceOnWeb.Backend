@@ -70,8 +70,10 @@ public sealed class GetProductsForAdminQueryHandlerTests
             apple.Activate();
 
             Product samsung = await db.Products
+                .Include(p => p.Images)
                 .SingleAsync(p => p.Sku == "SAM-S25ULTRA-512");
-            samsung.Discontinue();
+            samsung.Activate();     // Draft → Active (main image есть в seed)
+            samsung.Discontinue();  // Active → Discontinued
 
             await db.SaveChangesAsync();
         }
@@ -150,9 +152,11 @@ public sealed class GetProductsForAdminQueryHandlerTests
             ECommerceDbContext db = setup.ServiceProvider.GetRequiredService<ECommerceDbContext>();
 
             Product sony = await db.Products
+                .Include(p => p.Images)
                 .SingleAsync(p => p.Sku == "SONY-XPERIA1VII-512");
+            sony.Activate();
             sony.Discontinue();
-            sony.Delete();
+            sony.Delete();        // terminal → Delete проходит без DeductStock
             await db.SaveChangesAsync();
         }
 

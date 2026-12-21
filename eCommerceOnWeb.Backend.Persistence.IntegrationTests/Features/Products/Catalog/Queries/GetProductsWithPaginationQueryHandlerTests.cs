@@ -1,9 +1,11 @@
 using eCommerceOnWeb.Backend.Application.Common.Pagination;
 using eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProducts;
+using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
 using eCommerceOnWeb.Backend.Persistence.IntegrationTests.Infrastructure;
 using FluentAssertions;
 using MediatR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace eCommerceOnWeb.Backend.Persistence.IntegrationTests.Features.Products.Catalog.Queries;
@@ -59,6 +61,98 @@ public sealed class GetProductsWithPaginationQueryHandlerTests
             .BeEquivalentTo(
                 "APL-IP16PRO-256",
                 "SAM-S25ULTRA-512");
+    }
+
+    [Fact]
+    public async Task Should_Not_Return_SoftDeleted_Active_Products()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using (AsyncServiceScope setup = _fixture.ServiceProvider.CreateAsyncScope())
+        {
+            ECommerceDbContext db = setup.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+            Product apple = await db.Products
+                .Include(p => p.Images)
+                .SingleAsync(p => p.Sku == "APL-IP16PRO-256");
+
+            apple.Activate();
+            apple.DeductStock(apple.StockQuantity);   // обнулить остаток
+            apple.Delete();                           // soft-delete, Status остаётся Active
+
+            await db.SaveChangesAsync();
+        }
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        PaginatedResult<ProductDto> result = await sender.Send(
+            new GetProductsWithPaginationQuery(null, null, null, 1, 10));
+
+        result.Items.Should().BeEmpty("soft-deleted Active не должен возвращаться");
+        result.TotalCount.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(ProductStatus.Inactive)]
+    [InlineData(ProductStatus.Discontinued)]
+    public async Task Should_Not_Return_NonActive_Products(ProductStatus targetStatus)
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using (AsyncServiceScope setup = _fixture.ServiceProvider.CreateAsyncScope())
+        {
+            ECommerceDbContext db = setup.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+            await ProductTestDatabaseHelper.SetActiveAsync(db, "APL-IP16PRO-256");
+
+            Product sony = await db.Products
+                .Include(p => p.Images)
+                .SingleAsync(p => p.Sku == "SONY-XPERIA1VII-512");
+
+            sony.Activate();   // main image есть (gallery.jpg, IsMain=true) — пройдёт
+
+            if (targetStatus == ProductStatus.Inactive)
+                sony.Deactivate();
+            else
+                sony.Discontinue();
+
+            await db.SaveChangesAsync();
+        }
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        PaginatedResult<ProductDto> result = await sender.Send(
+            new GetProductsWithPaginationQuery(
+                CategoryId: null,
+                BrandId: null,
+                SearchTerm: null,
+                PageIndex: 1,
+                PageSize: 10));
+
+        result.Items.Should().ContainSingle()
+            .Which.Sku.Should().Be("APL-IP16PRO-256",
+                $"каталог не должен показывать {targetStatus} товары");
+        result.TotalCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Should_ReturnEmpty_WhenNoActiveProducts()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        PaginatedResult<ProductDto> result = await sender.Send(
+            new GetProductsWithPaginationQuery(null, null, null, 1, 10));
+
+        result.Items.Should().BeEmpty();
+        result.TotalCount.Should().Be(0);
+        result.TotalPages.Should().Be(0);
+        result.HasPreviousPage.Should().BeFalse();
+        result.HasNextPage.Should().BeFalse();
     }
 
     [Fact]
@@ -160,6 +254,64 @@ public sealed class GetProductsWithPaginationQueryHandlerTests
             .Equal(
                 "SONY-XPERIA1VII-512",
                 "TEST-ATTR-001");
+    }
+
+    [Fact]
+    public async Task Should_FilterBySearchTerm_Name_And_Sku()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using (AsyncServiceScope setup = _fixture.ServiceProvider.CreateAsyncScope())
+        {
+            ECommerceDbContext db = setup.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+            await ProductTestDatabaseHelper.SetAllActiveAsync(db);
+        }
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        // По Name (ILike)
+        PaginatedResult<ProductDto> byName = await sender.Send(
+            new GetProductsWithPaginationQuery(null, null, "iPhone", 1, 10));
+        byName.Items.Should().ContainSingle().Which.Sku.Should().Be("APL-IP16PRO-256");
+
+        // По Sku (ILike)
+        PaginatedResult<ProductDto> bySku = await sender.Send(
+            new GetProductsWithPaginationQuery(null, null, "SAM-", 1, 10));
+        bySku.Items.Should().ContainSingle().Which.Sku.Should().Be("SAM-S25ULTRA-512");
+
+        // Нечувствительно к регистру
+        PaginatedResult<ProductDto> byLower = await sender.Send(
+            new GetProductsWithPaginationQuery(null, null, "iphone", 1, 10));
+        byLower.Items.Should().ContainSingle().Which.Sku.Should().Be("APL-IP16PRO-256");
+    }
+
+    [Fact]
+    public async Task Should_FilterByCategoryId()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        Guid appleCategoryId;
+
+        await using (AsyncServiceScope setup = _fixture.ServiceProvider.CreateAsyncScope())
+        {
+            ECommerceDbContext db = setup.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+            await ProductTestDatabaseHelper.SetAllActiveAsync(db);
+
+            Product apple = await db.Products.SingleAsync(p => p.Sku == "APL-IP16PRO-256");
+            appleCategoryId = apple.CategoryId;
+        }
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        PaginatedResult<ProductDto> result = await sender.Send(
+            new GetProductsWithPaginationQuery(appleCategoryId, null, null, 1, 10));
+
+        result.Items.Should().Contain(x => x.Sku == "APL-IP16PRO-256");
+        // Если Apple — единственный в этой категории — ContainSingle
+        // Если нет — Contain + проверить, что все items в этой категории
+        result.Items.Should().OnlyContain(x => x.CategoryId == appleCategoryId);
     }
 }
 

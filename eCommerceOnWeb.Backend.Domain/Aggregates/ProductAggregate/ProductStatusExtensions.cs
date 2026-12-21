@@ -22,13 +22,11 @@ public static class ProductStatusExtensions
         return status == ProductStatus.Discontinued;
     }
 
-
     public static bool IsSellable(
         this ProductStatus status)
     {
         return status == ProductStatus.Active;
     }
-
 
     public static bool IsEditable(
         this ProductStatus status)

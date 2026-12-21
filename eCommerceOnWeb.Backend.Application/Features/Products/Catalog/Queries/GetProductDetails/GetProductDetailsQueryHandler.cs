@@ -32,7 +32,7 @@ public sealed class GetProductDetailsQueryHandler
         Product? product = await _context.Products
             .AsNoTracking()
             .Where(p => p.Id == request.Id &&
-            p.Status == ProductStatus.Active)
+                        p.Status == ProductStatus.Active)
             .Include(p => p.Images)
             .FirstOrDefaultAsync(cancellationToken);
 
@@ -47,7 +47,7 @@ public sealed class GetProductDetailsQueryHandler
             .Select(img => new ProductImageDto(
                 img.Id,
                 _storageService.GetPublicUrl(img.StorageKey),
-                img.AltText ?? string.Empty,
+                img.AltText,
                 img.DisplayOrder,
                 img.IsMain))
             .ToList();

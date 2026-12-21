@@ -167,4 +167,58 @@ public sealed class GetProductDetailsQueryHandlerTests
            because: $"вариант A: {status} скрыт как NotFound (" +
            $"Where(Status == Active) → null)");
     }
+
+    [Fact]
+    public async Task Should_Not_Return_SoftDeleted_Active_Product()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using (AsyncServiceScope setup = _fixture.ServiceProvider.CreateAsyncScope())
+        {
+            ECommerceDbContext db = setup.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+            Product product = await db.Products
+                .Include(p => p.Images)
+                .SingleAsync(p => p.Sku == "APL-IP16PRO-256");
+
+            product.Activate();                              // Draft → Active
+            product.DeductStock(product.StockQuantity);      // → StockQuantity = 0, Status Active
+            product.Delete();                                // → IsDeleted = true, Status Active
+
+            await db.SaveChangesAsync();
+        }
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+
+        Result<ProductDetailsDto> result = await mediator.Send(
+            new GetProductDetailsQuery(_fixture.SeedData.AppleProductId));
+
+        result.IsFailure.Should().BeTrue();
+        result.Error.Code.Should().Be("Products.NotFound",
+            "soft-deleted Active product must be hidden by HasQueryFilter(!IsDeleted)");
+    }
+
+    [Fact]
+    public async Task Should_Return_Images_Ordered_By_DisplayOrder()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+
+        ECommerceDbContext context = scope.ServiceProvider.GetRequiredService<ECommerceDbContext>();
+
+        await ProductTestDatabaseHelper.SetActiveAsync(context, "APL-IP16PRO-256");
+
+        IMediator mediator = scope.ServiceProvider.GetRequiredService<IMediator>();
+
+        Result<ProductDetailsDto> result = await mediator.Send(
+            new GetProductDetailsQuery(_fixture.SeedData.AppleProductId));
+
+        result.IsSuccess.Should().BeTrue();
+
+        ProductDetailsDto dto = result.Value;
+
+        dto.Images.Should().HaveCount(2);
+        dto.Images.Select(i => i.DisplayOrder).Should().BeInAscendingOrder();
+    }
 }
