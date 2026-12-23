@@ -1,5 +1,6 @@
 using eCommerceOnWeb.Backend.Application.Common.Interfaces;
 using eCommerceOnWeb.Backend.Application.Common.Models;
+using eCommerceOnWeb.Backend.Application.Common.Outbox;
 using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.UploadProductImage;
 using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.CategoryAggregate;
@@ -105,6 +106,7 @@ public sealed class UploadProductImageCommandHandlerTests
         public DbSet<Product> Products { get; } = new FakeDbSet<Product>(products);
         public DbSet<Category> Categories => throw new NotImplementedException();
         public DbSet<Brand> Brands => throw new NotImplementedException();
+        public DbSet<OutboxMessage> OutboxMessages => throw new NotImplementedException();
 
         public EntityEntry Entry(object entity)
         {
@@ -161,7 +163,7 @@ public sealed class UploadProductImageCommandHandlerTests
     {
         IQueryProvider IQueryable.Provider => new FakeAsyncQueryProvider<T>(this);
 
-        public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+        public new IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
             new FakeAsyncEnumerator<T>(this.AsEnumerable().GetEnumerator());
     }
 

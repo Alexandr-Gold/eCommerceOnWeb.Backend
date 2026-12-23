@@ -1,3 +1,4 @@
+using eCommerceOnWeb.Backend.Application.Common.Outbox;
 using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.CategoryAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
@@ -11,6 +12,7 @@ public interface IECommerceDbContext
     DbSet<Product> Products { get; }
     DbSet<Category> Categories { get; }
     DbSet<Brand> Brands { get; }
+    DbSet<OutboxMessage> OutboxMessages { get; }
 
     // Сюда же со временем добавятся остальные сущности:
 

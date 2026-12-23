@@ -3,11 +3,10 @@ using System.Text.Json.Serialization;
 
 namespace eCommerceOnWeb.Backend.Domain.Common;
 
-
 public abstract record DomainEvent : INotification
 {
-    public Guid EventId { get; }                // только get – защита от with
-    public DateTime OccurredOnUtc { get; }
+    public Guid EventId { get; init; }
+    public DateTime OccurredOnUtc { get; init; }
 
     // Конструктор для обычного создания (используется производными записями)
     protected DomainEvent()
