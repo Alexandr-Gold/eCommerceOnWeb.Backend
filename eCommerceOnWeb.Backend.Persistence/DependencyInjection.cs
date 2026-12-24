@@ -4,6 +4,7 @@ using eCommerceOnWeb.Backend.Domain.Common.Interfaces;
 using eCommerceOnWeb.Backend.Persistence.Common;
 using eCommerceOnWeb.Backend.Persistence.Contexts;
 using eCommerceOnWeb.Backend.Persistence.Options;
+using eCommerceOnWeb.Backend.Persistence.Outbox;
 using eCommerceOnWeb.Backend.Persistence.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -77,6 +78,9 @@ public static class DependencyInjection
         });
 
         services.AddScoped<IStorageService, GarageStorageService>();
+
+        services.AddSingleton<OutboxProcessor>();
+        services.AddHostedService(sp => sp.GetRequiredService<OutboxProcessor>());
 
         return services;
     }

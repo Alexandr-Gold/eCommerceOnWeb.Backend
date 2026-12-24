@@ -134,6 +134,8 @@ Soft deletion.
 
 Domain Events.
 
+Transactional Outbox for reliable domain event publishing.
+
 Product Status Lifecycle
 
 The current Product lifecycle supports:
@@ -163,6 +165,8 @@ GIN index for JSONB product attributes.
 
 Additional indexes for frequently queried relationships.
 
+Partial index on outbox_messages (WHERE processed_on_utc IS NULL) for the OutboxProcessor.
+
 Application Features
 
 Implemented application functionality includes:
@@ -178,6 +182,16 @@ Request validation.
 Application-level error handling.
 
 Database constraint violation abstraction.
+
+Reliable Domain Events (Transactional Outbox)
+
+Domain events are persisted to outbox_messages in the same transaction as the business change. A background OutboxProcessor reads unprocessed rows (FOR UPDATE SKIP LOCKED, explicit transaction) and publishes them via MediatR (IPublisher.Publish).
+
+At-least-once delivery; idempotency key = OutboxMessage.Id = DomainEvent.EventId.
+
+Retry with retry_count, error; dead-letter after MaxRetries (5) — manual review via processed_on_utc IS NULL AND retry_count >= 5.
+
+Batch size 20, polling interval 5s.
 
 4. Solution Structure
 
@@ -445,8 +459,6 @@ Cart and Order aggregates.
 
 Payment processing.
 
-Reliable domain event publishing using the Outbox Pattern.
-
 Additional search and filtering capabilities.
 
 Production monitoring and observability.
@@ -455,9 +467,9 @@ Production monitoring and observability.
 
 The project is under active development.
 
-The current implementation focuses on the Product aggregate, 
+TThe current implementation focuses on the Product aggregate, 
 application-layer use cases, PostgreSQL persistence, database integrity, 
-and automated testing.
+reliable domain event delivery via transactional outbox, and automated testing.
 
 The architecture and implementation are being developed incrementally, 
 with an emphasis on practical engineering decisions and maintainable 

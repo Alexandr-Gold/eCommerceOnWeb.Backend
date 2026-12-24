@@ -77,5 +77,33 @@ public sealed class OutboxMessage
             EventId = Id,
             OccurredOnUtc = OccurredOnUtc,
         };
+
+    }
+    /// <summary>Максимальная длина текста ошибки (чтобы не раздувать строку в БД).</summary>
+    private const int MaxErrorLength = 2000;
+
+    /// <summary>
+    /// Отмечает сообщение обработанным. Ошибка (если была с прошлых попыток) очищается.
+    /// </summary>
+    public void MarkProcessed(DateTime processedOnUtc)
+    {
+        ProcessedOnUtc = processedOnUtc;
+        Error = null;
+    }
+
+    /// <summary>
+    /// Отмечает неудачную попытку обработки: инкремент <see cref="RetryCount"/>,
+    /// запись <see cref="Error"/> (обрезка до <see cref="MaxErrorLength"/>).
+    /// Когда <see cref="RetryCount"/> достигнет MaxRetries — сообщение больше
+    /// не выбирается (<c>WHERE retry_count &lt; MaxRetries</c>) — dead-letter,
+    /// ручной review.
+    /// </summary>
+    public void MarkFailed(string error)
+    {
+        RetryCount++;
+        Error = error.Length > MaxErrorLength
+            ? error[..MaxErrorLength]
+            : error;
     }
 }
+
