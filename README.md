@@ -220,28 +220,26 @@ eCommerceOnWeb.Backend/
 ├── .gitignore
 ├── eCommerceOnWeb.Backend.sln
 │
-├── src/
-│   ├── eCommerceOnWeb.Backend.Domain/
-│   │
-│   ├── eCommerceOnWeb.Backend.Application/
-│   │
-│   ├── eCommerceOnWeb.Backend.Persistence/
-│   │   ├── Contexts/
-│   │   │   └── EntityTypeConfigurations/
-│   │   ├── Migrations/
-│   │   ├── Outbox/
-│   │   ├── Repositories/
-│   │   └── Services/
-│   │
-│   └── eCommerceOnWeb.Backend.WebApi/
-│       ├── Controllers/
-│       ├── Endpoints/
-│       └── Common/
+├── eCommerceOnWeb.Backend.Domain/
 │
-└── tests/
-    ├── eCommerceOnWeb.Backend.Domain.UnitTests/
-    ├── eCommerceOnWeb.Backend.Application.UnitTests/
-    └── eCommerceOnWeb.Backend.Persistence.IntegrationTests/
+├── eCommerceOnWeb.Backend.Application/
+│
+├── eCommerceOnWeb.Backend.Persistence/
+│   ├── Contexts/
+│   │   └── EntityTypeConfigurations/
+│   ├── Migrations/
+│   ├── Outbox/
+│   ├── Repositories/
+│   └── Services/
+│
+├── eCommerceOnWeb.Backend.WebApi/
+│   ├── Controllers/
+│   ├── Endpoints/
+│   └── Common/
+│
+├── eCommerceOnWeb.Backend.Domain.UnitTests/
+├── eCommerceOnWeb.Backend.Application.UnitTests/
+└── eCommerceOnWeb.Backend.Persistence.IntegrationTests/
 
 5. Prerequisites
 
@@ -321,15 +319,11 @@ passwords in application settings.
 
 Initialize User Secrets (only if the project has not already been initialized):
 
-dotnet user-secrets init --project 
-"src/eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
+dotnet user-secrets init --project "eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
 
 Set the local connection string:
 
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" 
-"Host=localhost;Port=5432;Database=ecommerce_db;Username=db_admin;
-Password=YOUR_LOCAL_POSTGRES_PASSWORD" --project "src/eCommerceOnWeb.
-Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=ecommerce_db;Username=db_admin;Password=YOUR_LOCAL_POSTGRES_PASSWORD" --project "eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
 
 Use the PostgreSQL credentials configured in your local Docker 
 environment.
@@ -340,15 +334,15 @@ The WebApi validates StorageSettings on startup (ValidateOnStart): ServiceUrl, B
 
 Use the same values as in .env / docker-compose (S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET_NAME):
 
-dotnet user-secrets set "StorageSettings:ServiceUrl" "http://localhost:3900" --project "src/eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
+dotnet user-secrets set "StorageSettings:ServiceUrl" "http://localhost:3900" --project "eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
 
-dotnet user-secrets set "StorageSettings:BucketName" "ecommerce-bucket" --project "src/eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
+dotnet user-secrets set "StorageSettings:BucketName" "ecommerce-bucket" --project "eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
 
-dotnet user-secrets set "StorageSettings:AccessKey" "YOUR_S3_ACCESS_KEY" --project "src/eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
+dotnet user-secrets set "StorageSettings:AccessKey" "YOUR_S3_ACCESS_KEY" --project "eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
 
-dotnet user-secrets set "StorageSettings:SecretKey" "YOUR_S3_SECRET_KEY" --project "src/eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
+dotnet user-secrets set "StorageSettings:SecretKey" "YOUR_S3_SECRET_KEY" --project "eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
 
-dotnet user-secrets set "StorageSettings:PublicBaseUrl" "http://ecommerce-bucket.web.garage.localhost:3902" --project "src/eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
+dotnet user-secrets set "StorageSettings:PublicBaseUrl" "http://ecommerce-bucket.web.garage.localhost:3902" --project "eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj"
 
 ServiceUrl is the Garage S3 API endpoint (port 3900). PublicBaseUrl is the public URL prefix used to build image URLs returned by the API (port 3902, pattern http://<bucket>.<web-host>:3902).
 
@@ -360,8 +354,7 @@ The project uses Entity Framework Core migrations.
 
 In Visual Studio 2022, open Package Manager Console and execute:
 
-Update-Database -Context ECommerceDbContext -Project eCommerceOnWeb.
-Backend.Persistence -StartupProject eCommerceOnWeb.Backend.WebApi
+Update-Database -Context ECommerceDbContext -Project eCommerceOnWeb.Backend.Persistence -StartupProject eCommerceOnWeb.Backend.WebApi
 
 The migration command explicitly specifies ECommerceDbContext.
 
@@ -371,8 +364,7 @@ dotnet build
 
 Step 6. Run the Web API
 
-dotnet run --project src/eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.
-Backend.WebApi.csproj
+dotnet run --project eCommerceOnWeb.Backend.WebApi/eCommerceOnWeb.Backend.WebApi.csproj
 
 Swagger UI is available at /swagger when enabled for the current 
 application environment.
@@ -408,15 +400,9 @@ ConnectionStrings:DefaultConnection
 
 Initialize and configure it for the integration test project:
 
-dotnet user-secrets init --project "tests/eCommerceOnWeb.Backend.
-Persistence.IntegrationTests/eCommerceOnWeb.Backend.Persistence.
-IntegrationTests.csproj"
+dotnet user-secrets init --project "eCommerceOnWeb.Backend.Persistence.IntegrationTests/eCommerceOnWeb.Backend.Persistence.IntegrationTests.csproj"
 
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" 
-"Host=localhost;Port=5432;Database=ecommerce_test_db;Username=db_admin;
-Password=YOUR_LOCAL_POSTGRES_PASSWORD" --project 
-"tests/eCommerceOnWeb.Backend.Persistence.IntegrationTests/
-eCommerceOnWeb.Backend.Persistence.IntegrationTests.csproj"
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Host=localhost;Port=5432;Database=ecommerce_test_db;Username=db_admin;Password=YOUR_LOCAL_POSTGRES_PASSWORD" --project "eCommerceOnWeb.Backend.Persistence.IntegrationTests/eCommerceOnWeb.Backend.Persistence.IntegrationTests.csproj"
 
 Use the same PostgreSQL credentials configured for your local Docker 
 environment.
@@ -435,8 +421,7 @@ and domain events.
 
 Run:
 
-dotnet test tests/eCommerceOnWeb.Backend.Domain.UnitTests/
-eCommerceOnWeb.Backend.Domain.UnitTests.csproj
+dotnet test eCommerceOnWeb.Backend.Domain.UnitTests/eCommerceOnWeb.Backend.Domain.UnitTests.csproj
 
 Application.UnitTests
 
@@ -444,8 +429,7 @@ Tests application-layer behavior and request handling.
 
 Run:
 
-dotnet test tests/eCommerceOnWeb.Backend.Application.UnitTests/
-eCommerceOnWeb.Backend.Application.UnitTests.csproj
+dotnet test eCommerceOnWeb.Backend.Application.UnitTests/eCommerceOnWeb.Backend.Application.UnitTests.csproj
 
 Persistence.IntegrationTests
 
@@ -471,9 +455,7 @@ and Respawn for database cleanup.
 
 Run the integration test project:
 
-dotnet test tests/eCommerceOnWeb.Backend.Persistence.
-IntegrationTests/eCommerceOnWeb.Backend.Persistence.IntegrationTests.
-csproj
+dotnet test eCommerceOnWeb.Backend.Persistence.IntegrationTests/eCommerceOnWeb.Backend.Persistence.IntegrationTests.csproj
 
 Ensure Docker is running and the test database connection is configured 
 before running integration tests.
