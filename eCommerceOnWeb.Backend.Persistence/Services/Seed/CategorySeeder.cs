@@ -15,7 +15,7 @@ public static class CategorySeeder
         const string slug = "smartphones";
 
         Category? category = await context.Categories
-            .FirstOrDefaultAsync(
+            .SingleOrDefaultAsync(
                 c => c.Slug == slug,
                 cancellationToken);
 

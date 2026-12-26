@@ -56,7 +56,7 @@ public static class ProductImageSeeder
         {
             Product? product = await context.Products
                 .Include(p => p.Images)
-                .FirstOrDefaultAsync(
+                .SingleOrDefaultAsync(
                     p => p.Sku == imageData.ProductSku,
                     cancellationToken);
 

@@ -1,7 +1,6 @@
 using eCommerceOnWeb.Backend.Domain.Aggregates.BrandAggregate;
 using eCommerceOnWeb.Backend.Domain.Aggregates.CategoryAggregate;
 using eCommerceOnWeb.Backend.Persistence.Services.Seed;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace eCommerceOnWeb.Backend.Persistence.Contexts;
@@ -48,9 +47,13 @@ public static class ECommerceDbContextSeed
 
         logger.LogInformation("Demo data seeding started.");
 
-        // Первая категория / бренд из reference seed
-        Category category = await context.Categories.FirstAsync(cancellationToken);
-        Brand brand = await context.Brands.FirstAsync(cancellationToken);
+        // Use the seeded Category/Brand (return values) — avoids "first from table"
+        // (EF warning 10103, no filter/OrderBy) and is correct when multiple
+        // categories/brands exist.
+        Category category = await CategorySeeder.SeedAsync(
+            context, logger, cancellationToken);
+        Brand brand = await BrandSeeder.SeedAsync(
+            context, logger, cancellationToken);
 
         await ProductSeeder.SeedAsync(
             context, logger, category, brand, cancellationToken);

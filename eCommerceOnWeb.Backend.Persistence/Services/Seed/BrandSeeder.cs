@@ -15,7 +15,7 @@ public static class BrandSeeder
         const string slug = "apple";
 
         Brand? brand = await context.Brands
-            .FirstOrDefaultAsync(
+            .SingleOrDefaultAsync(
                 b => b.Slug == slug,
                 cancellationToken);
 
