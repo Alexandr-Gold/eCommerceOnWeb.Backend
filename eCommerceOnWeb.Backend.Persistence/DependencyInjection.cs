@@ -82,6 +82,9 @@ public static class DependencyInjection
         services.AddSingleton<OutboxProcessor>();
         services.AddHostedService(sp => sp.GetRequiredService<OutboxProcessor>());
 
+        services.AddSingleton<OutboxCleanupService>();
+        services.AddHostedService(sp => sp.GetRequiredService<OutboxCleanupService>());
+
         return services;
     }
 }

@@ -167,6 +167,8 @@ Additional indexes for frequently queried relationships.
 
 Partial index on outbox_messages (WHERE processed_on_utc IS NULL) for the OutboxProcessor.
 
+Index on outbox_messages (processed_on_utc) for retention cleanup.
+
 Application Features
 
 Implemented application functionality includes:
@@ -192,6 +194,13 @@ At-least-once delivery; idempotency key = OutboxMessage.Id = DomainEvent.EventId
 Retry with retry_count, error; dead-letter after MaxRetries (5) — manual review via processed_on_utc IS NULL AND retry_count >= 5.
 
 Batch size 20, polling interval 5s.
+
+Retention cleanup: processed messages older than 7 days are deleted by OutboxCleanupService (hourly). Dead-letter messages (retry_count >= 5) are not auto-deleted — manual review via SELECT * FROM outbox_messages WHERE processed_on_utc IS NULL AND retry_count >= 5.
+
+Metrics (OpenTelemetry / Prometheus at /metrics):
+- outbox.messages.handled{result="processed|failed|dead_lettered"} — total handled.
+- outbox.messages.pending — current unprocessed count (ObservableGauge, DB count on scrape).
+- outbox.messages.cleaned_up — total deleted by retention.
 
 4. Solution Structure
 

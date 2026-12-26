@@ -24,7 +24,7 @@ public sealed class OutboxProcessor : BackgroundService
     private static readonly TimeSpan Interval = TimeSpan.FromSeconds(5);
 
     /// <summary>Максимум попыток обработки сообщения.</summary>
-    private const int MaxRetries = 5;
+    public const int MaxRetries = 5;
 
     /// <summary>Размер батча за итерацию.</summary>
     private const int BatchSize = 20;
@@ -55,7 +55,8 @@ public sealed class OutboxProcessor : BackgroundService
                 int processed = await ProcessBatchAsync(cancellationToken);
 
                 if (processed > 0)
-                    _logger.LogDebug("OutboxProcessor: {Count} message(s) processed", processed);
+                    _logger.LogDebug(
+                        "OutboxProcessor: {Count} message(s) processed", processed);
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -127,6 +128,9 @@ public sealed class OutboxProcessor : BackgroundService
                 await publisher.Publish(domainEvent, cancellationToken);
 
                 message.MarkProcessed(DateTime.UtcNow);
+
+                OutboxMetrics.MessagesHandled.Add(1,
+                    new KeyValuePair<string, object?>("result", "processed"));
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
@@ -138,15 +142,23 @@ public sealed class OutboxProcessor : BackgroundService
             {
                 message.MarkFailed(ex.Message);
 
+                bool isDeadLetter = message.RetryCount >= MaxRetries;
+                string resultTag = isDeadLetter ? "dead_lettered" : "failed";
+
+                OutboxMetrics.MessagesHandled.Add(1,
+                    new KeyValuePair<string, object?>("result", resultTag));
+
                 _logger.LogError(ex,
-                    "Outbox message {MessageId} (type {Type}) failed — attempt {Attempt}/{Max}",
-                    message.Id, message.Type, message.RetryCount, MaxRetries);
+                    "Outbox message {MessageId} (type {Type}) failed — attempt {Attempt}/{Max}{DeadLetterNote}",
+                    message.Id,
+                    message.Type,
+                    message.RetryCount,
+                    MaxRetries,
+                    isDeadLetter ? " [MOVED TO DEAD-LETTER]" : string.Empty);
             }
         }
 
         // Один SaveChangesAsync на батч: Update для MarkProcessed/MarkFailed.
-        // ECommerceDbContext.SaveChangesAsync: ApplySoftDelete (ничего), GetDomainEvents
-        // (пусто), OutboxMessages.Add (нечего) → base.SaveChangesAsync.
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
