@@ -82,6 +82,8 @@ public abstract class ApiControllerBase : ControllerBase
 
             "Products.NotFound"
                 or "Products.NotAvailable"
+                or "Categories.NotFound"
+                or "Brands.NotFound"
                 => StatusCodes.Status404NotFound,
 
             // -----------------------------
@@ -91,6 +93,9 @@ public abstract class ApiControllerBase : ControllerBase
             "Products.SkuAlreadyExists"
                 or "Products.GtinAlreadyExists"
                 or "Products.ImageAlreadyExists"
+                or "Categories.SlugAlreadyExists"
+                or "Brands.SlugAlreadyExists"
+                or "Brands.NameAlreadyExists"
                 => StatusCodes.Status409Conflict,
 
             // -----------------------------
@@ -109,6 +114,8 @@ public abstract class ApiControllerBase : ControllerBase
                 or "Products.InvalidCreateProductRequest"
                 or "Products.InvalidUpdateProductRequest"
                 or "Products.InvalidAddImageRequest"
+                or "Categories.InvalidCreateCategoryRequest"
+                or "Brands.InvalidCreateBrandRequest"
                 => StatusCodes.Status422UnprocessableEntity,
 
             // -----------------------------
@@ -116,6 +123,8 @@ public abstract class ApiControllerBase : ControllerBase
             // -----------------------------
 
             "Products.PersistenceError"
+                or "Categories.PersistenceError"
+                or "Brands.PersistenceError"
                 => StatusCodes.Status500InternalServerError,
 
             // -----------------------------
