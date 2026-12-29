@@ -153,6 +153,21 @@ Discontinued
 Business rules control allowed state transitions and modifications 
 depending on the product status.
 
+Product Lifecycle Commands (Admin API)
+
+Admin-only commands, idempotent, result-driven:
+
+- Activate    — Draft/Inactive -> Active. Guards: Description (non-empty),
+                Price > 0, main image (IsMain = true). Discontinued -> 422
+                (Products.Terminal); Deleted -> 422 (Products.Deleted);
+                Active -> no-op.
+- Deactivate  — Active -> Inactive. Draft -> 422 (Products.InvalidStatusTransition);
+                Discontinued -> 422 (Products.Terminal); Inactive -> no-op.
+- Discontinue — Any non-terminal -> Discontinued. Terminal — re-activation
+                forbidden. Optional Reason (stored in ProductDiscontinuedEvent).
+- Delete      — Soft delete (IsDeleted = true). Requires StockQuantity == 0 or
+                Terminal. Idempotent. Sets ProductDeletedEvent.
+
 Database Integrity
 
 PostgreSQL enforces data integrity through:
@@ -167,6 +182,10 @@ GIN index for JSONB product attributes.
 
 Additional indexes for frequently queried relationships.
 
+Unique slug index on categories.
+
+Unique name and slug indexes on brands.
+
 Partial index on outbox_messages (WHERE processed_on_utc IS NULL) for the OutboxProcessor.
 
 Index on outbox_messages (processed_on_utc) for retention cleanup.
@@ -179,7 +198,16 @@ Product creation.
 
 Product retrieval.
 
-Product details query.
+Product details query (public catalog — Active only).
+
+Admin product details (IgnoreQueryFilters — Draft/Active/Inactive/Discontinued
+and soft-deleted; includes MainImageUrl, Attributes, Dim*, ModelNumber).
+
+Product lifecycle commands (activate, deactivate, discontinue, delete).
+
+Category creation (Admin API).
+
+Brand creation (Admin API).
 
 Product image upload (multipart, S3).
 
@@ -190,6 +218,80 @@ Request validation.
 Application-level error handling.
 
 Database constraint violation abstraction.
+
+Admin API
+
+Categories:
+  POST /api/admin/categories        — CreateCategoryCommand (Name, Slug, Description?).
+                                      201 Created + { id }; 409 Categories.SlugAlreadyExists.
+
+Brands:
+  POST /api/admin/brands            — CreateBrandCommand (Name, Slug, Description?).
+                                      201 Created + { id };
+                                      409 Brands.SlugAlreadyExists / Brands.NameAlreadyExists.
+
+Products (Admin):
+  POST   /api/admin/products                   — CreateProductCommand -> Draft.
+                                                 201 Created + Location + { id }.
+  GET    /api/admin/products/{id}              — AdminProductEditDto (IgnoreQueryFilters:
+                                                 Draft/Active/Inactive/Discontinued/soft-deleted;
+                                                 includes MainImageUrl, Attributes, Dim*, ModelNumber).
+  PUT    /api/admin/products/{id}              — UpdateProductCommand -> 204.
+  POST   /api/admin/products/{id}/images       — UploadProductImageCommand (multipart, S3) -> 201.
+  POST   /api/admin/products/{id}/activate     — ActivateProductCommand -> 204.
+  POST   /api/admin/products/{id}/deactivate   — DeactivateProductCommand -> 204.
+  POST   /api/admin/products/{id}/discontinue  — DiscontinueProductCommand (optional Reason) -> 204.
+  DELETE /api/admin/products/{id}              — DeleteProductCommand (soft) -> 204.
+  GET    /api/admin/products                   — GetProductsForAdminQuery (filter by CategoryId /
+                                                 BrandId / Status / SearchTerm; soft-deleted visible).
+
+Catalog (public):
+  GET /api/catalog/products                    — GetProductsWithPaginationQuery — Active only.
+  GET /api/catalog/products/{id}               — GetProductDetailsQuery — Active only;
+                                                 Draft/Inactive/Discontinued/soft-deleted -> 404.
+
+HTTP status codes (ApiControllerBase.MapErrorToStatusCode):
+
+  404 — Products.NotFound / NotAvailable, Categories.NotFound, Brands.NotFound.
+  409 — Products.SkuAlreadyExists / GtinAlreadyExists / ImageAlreadyExists,
+        Categories.SlugAlreadyExists,
+        Brands.SlugAlreadyExists / NameAlreadyExists.
+  422 — Products.Terminal / Deleted / InvalidStatusTransition / MissingDescription /
+        MissingPrice / MissingMainImage / CannotDeleteWithStock /
+        InvalidCreateProductRequest / InvalidUpdateProductRequest / InvalidAddImageRequest,
+        Categories.InvalidCreateCategoryRequest,
+        Brands.InvalidCreateBrandRequest.
+  500 — Products.PersistenceError, Categories.PersistenceError, Brands.PersistenceError.
+  502 — Products.StorageUploadFailed.
+
+Seed Data (Dev vs Prod)
+
+Development (ASPNETCORE_ENVIRONMENT=Development — default `dotnet run`):
+
+On startup, Program.cs applies migrations (context.Database.MigrateAsync()) and
+runs demo seed (ECommerceDbContextSeed.SeedDemoDataAsync):
+
+  CategorySeeder       -> Smartphones
+  BrandSeeder          -> Apple
+  ProductSeeder        -> Apple iPhone 16 Pro 256GB (Draft)
+  ProductImageSeeder   -> 2 images (main + gallery)
+
+Result: catalog is populated on first run — no manual setup required.
+
+All seeders are idempotent (AnyAsync / SingleOrDefaultAsync) — restarting the
+application does not duplicate or overwrite data edited via Admin API.
+
+Production (ASPNETCORE_ENVIRONMENT=Production):
+
+  NO demo seed. Categories, brands, products, images are created via Admin API
+  (POST /api/admin/categories, POST /api/admin/brands, POST /api/admin/products,
+   POST /api/admin/products/{id}/images, POST /api/admin/products/{id}/activate)
+  or imported from external systems (1C / ERP).
+
+  Migrations are applied via pipeline (dotnet ef database update) — not on startup.
+
+  Product.Create requires non-empty CategoryId / BrandId — create at least one
+  category and brand via Admin API before creating products.
 
 Reliable Domain Events (Transactional Outbox)
 
@@ -221,21 +323,52 @@ eCommerceOnWeb.Backend/
 ├── eCommerceOnWeb.Backend.sln
 │
 ├── eCommerceOnWeb.Backend.Domain/
+│   └── Aggregates/
+│       ├── BrandAggregate/       (Brand, BrandConstraints, Events)
+│       ├── CategoryAggregate/    (Category, CategoryConstraints)
+│       └── ProductAggregate/     (Product, ProductImage, Money, Dimensions,
+│                                  ProductAttributes, Events, ProductErrorCodes)
 │
 ├── eCommerceOnWeb.Backend.Application/
+│   ├── Common/
+│   │   ├── Interfaces/           (IECommerceDbContext, IStorageService, ...)
+│   │   └── Outbox/               (OutboxMessage, OutboxMetrics)
+│   └── Features/
+│       ├── Brands/
+│       │   ├── Admin/Commands/CreateBrand/
+│       │   └── Errors/           (BrandErrors)
+│       ├── Categories/
+│       │   ├── Admin/Commands/CreateCategory/
+│       │   └── Errors/           (CategoryErrors)
+│       └── Products/
+│           ├── Admin/Commands/   (CreateProduct, UpdateProduct, UploadProductImage,
+│           │                      AddProductImage, ActivateProduct, DeactivateProduct,
+│           │                      DiscontinueProduct, DeleteProduct)
+│           ├── Admin/Queries/    (GetProductsForAdmin, GetProductForEdit)
+│           ├── Catalog/Queries/  (GetProducts, GetProductDetails)
+│           ├── DTOs/             (ProductAttributeDto, AdminProductEditDto, ...)
+│           ├── Errors/           (ProductErrors)
+│           ├── EventHandlers/    (ProductCreatedEventHandler)
+│           └── Helpers/          (AttributeValueConverter, ProductDbUpdateExceptionMapper)
 │
 ├── eCommerceOnWeb.Backend.Persistence/
 │   ├── Contexts/
+│   │   ├── ECommerceDbContext.cs
+│   │   ├── ECommerceDbContextSeed.cs   (SeedDemoDataAsync — dev only)
 │   │   └── EntityTypeConfigurations/
 │   ├── Migrations/
-│   ├── Outbox/
+│   ├── Outbox/                   (OutboxProcessor, OutboxCleanupService)
 │   ├── Repositories/
-│   └── Services/
+│   └── Services/                 (Seed/, GarageStorageService)
 │
 ├── eCommerceOnWeb.Backend.WebApi/
+│   ├── Contracts/Admin/          (UpdateProductRequest, DiscontinueProductRequest, ...)
 │   ├── Controllers/
-│   ├── Endpoints/
-│   └── Common/
+│   │   ├── Admin/                (AdminProductsController, AdminCategoriesController,
+│   │   │                          AdminBrandsController)
+│   │   └── Catalog/              (ProductsController — read-only, Active only)
+│   ├── Endpoints/                (debug endpoints — Development only)
+│   └── Common/                   (GlobalExceptionHandler, ...)
 │
 ├── eCommerceOnWeb.Backend.Domain.UnitTests/
 ├── eCommerceOnWeb.Backend.Application.UnitTests/
@@ -348,7 +481,7 @@ ServiceUrl is the Garage S3 API endpoint (port 3900). PublicBaseUrl is the publi
 
 StorageSettings:Region is optional — default "garage" is required by Garage S3 API and is set automatically.
 
-Step 4. Apply database migrations
+Step 4. Apply database migrations (optional in Development)
 
 The project uses Entity Framework Core migrations.
 
@@ -357,6 +490,11 @@ In Visual Studio 2022, open Package Manager Console and execute:
 Update-Database -Context ECommerceDbContext -Project eCommerceOnWeb.Backend.Persistence -StartupProject eCommerceOnWeb.Backend.WebApi
 
 The migration command explicitly specifies ECommerceDbContext.
+
+Note: in Development, migrations are applied automatically on startup
+(Program.cs — context.Database.MigrateAsync()). Manual migration is needed
+for Production (pipeline) or when running the app with
+ASPNETCORE_ENVIRONMENT=Production.
 
 Step 5. Build the solution
 
@@ -371,6 +509,10 @@ application environment.
 
 Use the application URL printed in the console or configured in the 
 WebApi launch settings.
+
+In Development (default), on startup Program.cs applies migrations and runs
+demo seed (ECommerceDbContextSeed.SeedDemoDataAsync) — Smartphones / Apple /
+iPhone 16 Pro / 2 images. Catalog is populated on first run.
 
 7. Database Configuration
 
@@ -436,7 +578,7 @@ Persistence.IntegrationTests
 Tests EF Core persistence behavior against a dedicated PostgreSQL 
 database.
 
-Planned and developing test coverage includes:
+Coverage includes:
 
 Product creation and persistence.
 
@@ -449,6 +591,20 @@ Soft deletion and query filters.
 JSONB product attributes.
 
 Database constraint violation handling.
+
+Outbox: OutboxMessage round-trip, SaveChangesAsync -> outbox row,
+rollback on failure, OutboxProcessor (process / retry / dead-letter),
+OutboxCleanupService (retention 7 days; pending and dead-letter not deleted).
+
+Catalog: GetProductDetails (Active only; Draft / Inactive / Discontinued /
+soft-deleted -> 404), GetProductsWithPagination (Active only, filters,
+pagination).
+
+Admin: GetProductsForAdmin (all statuses, soft-deleted visible, status filter),
+GetProductForEdit (Draft / Active / soft-deleted -> 200; NotFound -> 404),
+CreateCategory / CreateBrand (success, duplicate slug / name, validation),
+Activate / Deactivate / Discontinue / DeleteProduct (guards, idempotency,
+NotFound).
 
 The integration testing infrastructure uses a dedicated test database 
 and Respawn for database cleanup.
@@ -484,24 +640,44 @@ Potential development areas include:
 
 Completing PostgreSQL integration test coverage.
 
-Expanding product and catalog functionality.
+Filtering products by Attributes (JSONB) — e.g.
+GET /api/catalog/products?attributes[Color]=Desert+Titanium&attributes[Storage]=256GB.
+
+Product variants — multiple Color / Storage / Processor as separate SKU
+products, all Active (DNS-style model). ProductSeeder — multiple variants
+for portfolio (Samsung / Sony / TestAttributes + Apple variants).
+
+Product groups / siblings navigation (ProductGroupId — optional; ProductDetailsDto
+returns siblings; "Other colors / storages" selector on frontend).
+
+Admin Update / Delete for Category and Brand (currently: Create only).
+
+Image naming: ID-based products/{product-id}/{type}-{guid}.{ext} —
+stable on rename (currently: GUID-in-name products/{guid}-{name}.{ext}).
+
+Idempotency-Key support for admin operations (retry-safe POST /api/admin/products).
+
+Auth / RBAC / bootstrap admin — JWT / role-based access for Admin API.
 
 Cart and Order aggregates.
 
 Payment processing.
 
-Additional search and filtering capabilities.
-
-Production monitoring and observability.
+Production monitoring and observability (distributed tracing, dashboards).
 
 11. Project Status
 
 The project is under active development.
 
-The current implementation focuses on the Product aggregate, 
-application-layer use cases, PostgreSQL persistence, database integrity, 
+The current implementation focuses on the Product aggregate,
+application-layer use cases (including Admin API for categories, brands,
+products, and lifecycle commands), PostgreSQL persistence, database integrity,
 reliable domain event delivery via transactional outbox, and automated testing.
 
-The architecture and implementation are being developed incrementally, 
-with an emphasis on practical engineering decisions and maintainable 
+Development seed (Category, Brand, Product, Image) runs only in Development
+via ECommerceDbContextSeed.SeedDemoDataAsync; Production relies on Admin API
+(POST /api/admin/categories, /brands, /products, /images, /activate).
+
+The architecture and implementation are being developed incrementally,
+with an emphasis on practical engineering decisions and maintainable
 business logic.
