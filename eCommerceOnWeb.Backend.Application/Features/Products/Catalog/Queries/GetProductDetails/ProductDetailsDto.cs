@@ -1,3 +1,5 @@
+using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
+
 namespace eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProductDetails;
 
 // Главное DTO ответа

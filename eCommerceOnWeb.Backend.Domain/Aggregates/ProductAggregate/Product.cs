@@ -412,7 +412,9 @@ public class Product : BaseEntity, IAggregateRoot, ISoftDeletable
 
         if (!Status.IsTerminal() && StockQuantity > 0)
             throw new DomainException(
-                "Нельзя удалить товар, пока на складе есть остаток. Сначала спишите остаток или снимите товар с производства.");
+                ProductErrorCodes.CannotDeleteWithStock,
+                "Нельзя удалить товар, пока на складе есть остаток. " +
+                "Сначала спишите остаток или снимите товар с производства.");
 
         IsDeleted = true;
         DeletedAtUtc = DateTime.UtcNow;

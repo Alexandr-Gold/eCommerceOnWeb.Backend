@@ -21,10 +21,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Folder Include="Features\Products\Admin\Commands\ActivateProduct\" />
-    <Folder Include="Features\Products\Admin\Commands\DeactivateProduct\" />
-    <Folder Include="Features\Products\Admin\Commands\DeleteProduct\" />
-    <Folder Include="Features\Products\Admin\Commands\DiscontinueProduct\" />
     <Folder Include="Features\Products\Mapping\" />
   </ItemGroup>
 

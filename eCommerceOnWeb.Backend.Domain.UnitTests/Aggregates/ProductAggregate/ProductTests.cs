@@ -1496,6 +1496,22 @@ int months)
         product.DomainEvents.Should().HaveCount(eventsCount);  // новых событий нет
     }
 
+    [Fact]
+    public void Delete_ShouldThrow_WithCannotDeleteWithStockCode_WhenStockRemains()
+    {
+        // Arrange
+        Product product = ProductTestData.CreateValidProduct(
+            status: ProductStatus.Draft,
+            initialStock: 5);
+
+        // Act
+        Action act = () => product.Delete();
+
+        // Assert: stable error code for API mapping (MapErrorToStatusCode → 422).
+        act.Should().Throw<DomainException>()
+            .Which.Code.Should().Be(ProductErrorCodes.CannotDeleteWithStock);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

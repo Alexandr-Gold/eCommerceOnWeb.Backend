@@ -109,6 +109,7 @@ public abstract class ApiControllerBase : ControllerBase
                 or "Products.MissingDescription"
                 or "Products.MissingPrice"
                 or "Products.MissingMainImage"
+                or "Products.CannotDeleteWithStock"
                 or "Products.CategoryNotFound"
                 or "Products.BrandNotFound"
                 or "Products.InvalidCreateProductRequest"

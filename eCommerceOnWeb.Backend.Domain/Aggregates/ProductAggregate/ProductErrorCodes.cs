@@ -33,4 +33,7 @@ public static class ProductErrorCodes
 
     /// <summary>Нельзя опубликовать без изображения (Activate при пустой галерее).</summary>
     public const string MissingMainImage = "Products.MissingMainImage";
+
+    /// <summary>Нельзя удалить товар, пока на складе есть остаток (не терминальный статус).</summary>
+    public const string CannotDeleteWithStock = "Products.CannotDeleteWithStock";
 }

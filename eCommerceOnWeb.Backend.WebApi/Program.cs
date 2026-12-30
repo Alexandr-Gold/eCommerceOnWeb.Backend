@@ -64,15 +64,10 @@ using (IServiceScope scope = app.Services.CreateScope())
     {
         // Миграции — только dev. Prod: `dotnet ef database update` в pipeline.
         await context.Database.MigrateAsync();
-    }
 
-    // Справочники — всегда (prod + dev).
-    await ECommerceDbContextSeed.SeedReferenceDataAsync(
-        context, loggerFactory);
-
-    // Демо-данные — только dev.
-    if (app.Environment.IsDevelopment())
-    {
+        // Демо-данные (Category, Brand, Product, Image) — только dev.
+        // В prod категории/бренды/товары создаются контент-менеджером
+        // через Admin API (POST /api/admin/categories, /api/admin/brands, ...).
         await ECommerceDbContextSeed.SeedDemoDataAsync(
             context, loggerFactory);
     }

@@ -8,34 +8,14 @@ namespace eCommerceOnWeb.Backend.Persistence.Contexts;
 public static class ECommerceDbContextSeed
 {
     /// <summary>
-    /// Справочники (Category, Brand) — идемпотентно.
-    /// Нужно в prod (без Category/Brand CreateProduct упадёт на FK)
-    /// и в dev.
-    /// </summary>
-    public static async Task SeedReferenceDataAsync(
-        ECommerceDbContext context,
-        ILoggerFactory loggerFactory,
-        CancellationToken cancellationToken = default)
-    {
-        ILogger logger = loggerFactory.CreateLogger(
-            typeof(ECommerceDbContextSeed).FullName!);
-
-        logger.LogInformation("Reference data seeding started.");
-
-        await CategorySeeder.SeedAsync(context, logger, cancellationToken);
-        await BrandSeeder.SeedAsync(context, logger, cancellationToken);
-
-        await context.SaveChangesAsync(cancellationToken);
-
-        logger.LogInformation("Reference data seeding completed.");
-    }
-
-    /// <summary>
-    /// Демо-данные (Product, Image) — ТОЛЬКО dev/staging.
-    /// В prod НЕ вызывать: APL-IP16PRO-256 — фейковый товар.
+    /// Демо-данные (Category, Brand, Product, Image) — ТОЛЬКО dev/staging.
     ///
-    /// NB: предполагает, что SeedReferenceDataAsync уже выполнен
-    /// (Category/Brand существуют).
+    /// В prod НЕ вызывается: категории, бренды и товары создаются
+    /// контент-менеджером через Admin API
+    /// (POST /api/admin/categories, POST /api/admin/brands,
+    ///  POST /api/catalog/products) или импортом из 1С / ERP.
+    ///
+    /// APL-IP16PRO-256 — фейковый товар; Smartphones / Apple — demo-справочники.
     /// </summary>
     public static async Task SeedDemoDataAsync(
         ECommerceDbContext context,
@@ -47,9 +27,7 @@ public static class ECommerceDbContextSeed
 
         logger.LogInformation("Demo data seeding started.");
 
-        // Use the seeded Category/Brand (return values) — avoids "first from table"
-        // (EF warning 10103, no filter/OrderBy) and is correct when multiple
-        // categories/brands exist.
+        // Demo-справочники — только dev.
         Category category = await CategorySeeder.SeedAsync(
             context, logger, cancellationToken);
         Brand brand = await BrandSeeder.SeedAsync(

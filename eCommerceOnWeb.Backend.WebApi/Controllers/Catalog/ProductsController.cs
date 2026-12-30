@@ -1,5 +1,4 @@
 using eCommerceOnWeb.Backend.Application.Common.Pagination;
-using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.CreateProduct;
 using eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProductDetails;
 using eCommerceOnWeb.Backend.Application.Features.Products.Catalog.Queries.GetProducts;
 using eCommerceOnWeb.Backend.Domain.Common;
@@ -17,9 +16,10 @@ public class ProductsController : ApiControllerBase
     /// <returns>Постраничный список товаров</returns>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PaginatedResult<ProductDto>))]
-    public async Task<ActionResult<PaginatedResult<ProductDto>>> GetWithPagination([FromQuery] GetProductsWithPaginationQuery query)
+    public async Task<ActionResult<PaginatedResult<ProductDto>>> GetWithPagination(
+        [FromQuery] GetProductsWithPaginationQuery query, CancellationToken cancellationToken)
     {
-        PaginatedResult<ProductDto> result = await Mediator.Send(query);
+        PaginatedResult<ProductDto> result = await Mediator.Send(query, cancellationToken);
         return Ok(result);
     }
 
@@ -38,31 +38,11 @@ public class ProductsController : ApiControllerBase
         GetProductDetailsQuery query = new GetProductDetailsQuery(id);
 
         // 2. Отправляем в MediatR. Теперь тип 'result' — это Result<ProductDetailsDto>
-        Result<ProductDetailsDto> result = await Mediator.Send(query, cancellationToken);
+        Result<ProductDetailsDto> result = await Mediator.Send(
+            query, cancellationToken);
 
         // 3. Передаем контейнер в базовый метод. 
         // Он сам проверит .IsSuccess, достанет .Value или сгенерирует 404/400 ошибку.
         return HandleResult(result);
-    }
-
-    /// <summary>
-    /// Создать новую карточку товара электроники.
-    /// </summary>
-    /// <param name="command">Данные для создания товара</param>
-    /// <returns>Guid созданного продукта</returns>
-    [HttpPost]
-    [ProducesResponseType(StatusCodes.Status201Created, Type = typeof(Guid))]
-    [ProducesResponseType(StatusCodes.Status400BadRequest)]
-    public async Task<IActionResult> Create([FromBody] CreateProductCommand command)
-    {
-        Result<Guid> result = await Mediator.Send(command);
-
-        if (result.IsFailure)
-            return BadRequest(result.Error);
-
-        return CreatedAtAction(
-            nameof(GetById),
-            new { id = result.Value },
-            result.Value);
     }
 }
