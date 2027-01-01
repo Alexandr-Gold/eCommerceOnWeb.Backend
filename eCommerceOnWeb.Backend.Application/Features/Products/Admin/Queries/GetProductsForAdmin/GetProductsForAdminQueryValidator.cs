@@ -45,6 +45,29 @@ internal sealed class GetProductsForAdminQueryValidator
         RuleFor(x => x.SearchTerm)
             .MaximumLength(200)
             .When(x => !string.IsNullOrEmpty(x.SearchTerm))
-            .WithMessage("Строка поиска не может превышать 200 символов.");
+            .WithMessage(
+            "Строка поиска не может превышать 200 символов.");
+
+        //Filter By Attributes
+
+        RuleFor(x => x.Attributes)
+           .Must(attrs => attrs is null || attrs.Count <= 20)
+           .WithMessage(
+            "Можно указать не более 20 атрибутов в фильтре.");
+
+        RuleForEach(x => x.Attributes)
+            .Must(kvp => !string.IsNullOrWhiteSpace(kvp.Key))
+            .WithMessage(
+            "Ключ атрибута не может быть пустым.");
+
+        RuleForEach(x => x.Attributes)
+            .Must(kvp => !string.IsNullOrWhiteSpace(kvp.Value))
+            .WithMessage(
+            "Значение атрибута не может быть пустым.");
+
+        RuleForEach(x => x.Attributes)
+            .Must(kvp => kvp.Key.Length <= 100 && kvp.Value.Length <= 500)
+            .WithMessage(
+            "Ключ (до 100) / значение (до 500) атрибута слишком длинные.");
     }
 }

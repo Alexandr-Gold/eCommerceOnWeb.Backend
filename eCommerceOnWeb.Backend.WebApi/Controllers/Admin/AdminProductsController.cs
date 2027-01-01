@@ -19,9 +19,21 @@ namespace eCommerceOnWeb.Backend.WebApi.Controllers.Admin;
 [Route("api/admin/products")]
 public sealed class AdminProductsController : ApiControllerBase
 {
+    /// <summary>
+    /// Получить список товаров с фильтрацией и пагинацией (Каталог).
+    /// </summary>
+    /// <param name="query">Параметры фильтрации и пагинации</param>
+    /// <returns>Постраничный список товаров</returns>
+    /// <summary>
+    /// Получить список товаров с фильтрацией и пагинацией (Каталог).
+    ///
+    /// Attributes — JSONB filter: ?attributes[Color]=Desert+Titanium&amp;attributes[Storage]=256+GB
+    /// (exact match, case-sensitive, values as strings).
+    /// </summary>
     [HttpGet]
     public async Task<ActionResult<PaginatedResult<AdminProductListDto>>> GetProducts(
     [FromQuery] GetProductsRequest request,
+    [FromQuery] Dictionary<string, string>? attributes,
     CancellationToken cancellationToken)
     {
         GetProductsForAdminQuery query = new(
@@ -30,7 +42,8 @@ public sealed class AdminProductsController : ApiControllerBase
             request.Status,
             request.SearchTerm,
             request.PageIndex,
-            request.PageSize);
+            request.PageSize,
+            attributes);
 
         PaginatedResult<AdminProductListDto> result =
             await Mediator.Send(query, cancellationToken);

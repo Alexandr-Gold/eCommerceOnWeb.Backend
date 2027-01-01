@@ -1,7 +1,5 @@
-using eCommerceOnWeb.Backend.Application.Common.Pagination;
 using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.CreateProduct;
 using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Commands.UpdateProduct;
-using eCommerceOnWeb.Backend.Application.Features.Products.Admin.Queries.GetProductsForAdmin;
 using eCommerceOnWeb.Backend.Application.Features.Products.DTOs;
 using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using eCommerceOnWeb.Backend.Domain.Common;
@@ -1568,47 +1566,5 @@ public sealed class UpdateProductCommandHandlerTests
         Product product = await GetProductAsync(productId);
         product.CategoryId.Should().Be(_fixture.SeedData.CategoryId);
         product.Status.Should().Be(ProductStatus.Draft);
-    }
-
-    [Fact]
-    public async Task GetProductsForAdmin_ShouldFilterByStatus_WhenStatusProvided()
-    {
-        await _fixture.ResetDatabaseAsync();
-
-        // Setup: Apple → Active, Samsung → Discontinued. Draft: Sony + TestAttributes.
-        await using (AsyncServiceScope setup = _fixture.ServiceProvider.CreateAsyncScope())
-        {
-            ECommerceDbContext db = setup.ServiceProvider.GetRequiredService<ECommerceDbContext>();
-
-            Product apple = await db.Products.Include(p => p.Images)
-                .SingleAsync(p => p.Sku == "APL-IP16PRO-256");
-            apple.Activate();
-
-            Product samsung = await db.Products
-                .SingleAsync(p => p.Sku == "SAM-S25ULTRA-512");
-            samsung.Discontinue();
-
-            await db.SaveChangesAsync();
-        }
-
-        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
-        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
-
-        PaginatedResult<AdminProductListDto> result = await sender.Send(
-            new GetProductsForAdminQuery(
-                CategoryId: null,
-                BrandId: null,
-                Status: ProductStatus.Draft,
-                SearchTerm: null,
-                PageIndex: 1,
-                PageSize: 10));
-
-        result.TotalCount.Should().Be(2,
-            because: "Draft-фильтр → только Sony + TestAttributes; " +
-                     "если 4 — status не передаётся в AdminProductFilterSpec");
-
-        result.Items.Should().OnlyContain(x => x.Status == ProductStatus.Draft);
-        result.Items.Select(x => x.Sku)
-            .Should().BeEquivalentTo("SONY-XPERIA1VII-512", "TEST-ATTR-001");
     }
 }

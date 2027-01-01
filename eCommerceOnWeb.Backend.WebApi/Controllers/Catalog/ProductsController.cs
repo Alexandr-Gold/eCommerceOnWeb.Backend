@@ -9,17 +9,43 @@ namespace eCommerceOnWeb.Backend.WebApi.Controllers.Catalog;
 [Route("api/catalog/products")]
 public class ProductsController : ApiControllerBase
 {
+
+
     /// <summary>
     /// Получить список товаров с фильтрацией и пагинацией (Каталог).
     /// </summary>
     /// <param name="query">Параметры фильтрации и пагинации</param>
     /// <returns>Постраничный список товаров</returns>
+    /// <summary>
+    /// Получить список товаров с фильтрацией и пагинацией (Каталог).
+    ///
+    /// Attributes — JSONB filter: ?attributes[Color]=Desert+Titanium&amp;attributes[Storage]=256+GB
+    /// (exact match, case-sensitive, values as strings).
+    /// </summary>
     [HttpGet]
     [ProducesResponseType(StatusCodes.Status200OK, Type = typeof(PaginatedResult<ProductDto>))]
     public async Task<ActionResult<PaginatedResult<ProductDto>>> GetWithPagination(
-        [FromQuery] GetProductsWithPaginationQuery query, CancellationToken cancellationToken)
+        [FromQuery] Guid? categoryId,
+        [FromQuery] Guid? brandId,
+        [FromQuery] string? searchTerm,
+        [FromQuery] int? pageIndex = null,
+        [FromQuery] int? pageSize = null,
+        [FromQuery] Dictionary<string, string>? attributes = null,
+        CancellationToken cancellationToken = default)
     {
-        PaginatedResult<ProductDto> result = await Mediator.Send(query, cancellationToken);
+        GetProductsWithPaginationQuery query = new()
+        {
+            CategoryId = categoryId,
+            BrandId = brandId,
+            SearchTerm = searchTerm,
+            PageIndex = pageIndex,
+            PageSize = pageSize,
+            Attributes = attributes
+        };
+
+        PaginatedResult<ProductDto> result =
+            await Mediator.Send(query, cancellationToken);
+
         return Ok(result);
     }
 

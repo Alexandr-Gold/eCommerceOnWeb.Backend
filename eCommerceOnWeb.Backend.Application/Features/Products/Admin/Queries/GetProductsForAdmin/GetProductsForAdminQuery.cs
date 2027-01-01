@@ -4,11 +4,13 @@ using eCommerceOnWeb.Backend.Domain.Aggregates.ProductAggregate;
 using MediatR;
 
 namespace eCommerceOnWeb.Backend.Application.Features.Products.Admin.Queries.GetProductsForAdmin;
+
 public sealed record GetProductsForAdminQuery(
     Guid? CategoryId,
     Guid? BrandId,
     ProductStatus? Status,
     string? SearchTerm,
-    int? PageIndex = null,       // ← было int PageIndex = 1
-    int? PageSize = null)
+    int? PageIndex = null,
+    int? PageSize = null,
+    Dictionary<string, string>? Attributes = null)   // ← NEW (default null)
     : IRequest<PaginatedResult<AdminProductListDto>>;

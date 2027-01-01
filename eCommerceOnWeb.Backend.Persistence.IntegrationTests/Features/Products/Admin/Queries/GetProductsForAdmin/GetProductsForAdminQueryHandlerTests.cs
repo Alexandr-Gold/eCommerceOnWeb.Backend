@@ -173,4 +173,127 @@ public sealed class GetProductsForAdminQueryHandlerTests
             x => x.Sku == "SONY-XPERIA1VII-512" && x.IsDeleted,
             because: "soft-deleted Sony должен быть в списке с IsDeleted = true");
     }
+
+    [Fact]
+    public async Task Should_FilterByAttribute_Color()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        PaginatedResult<AdminProductListDto> result = await sender.Send(
+            new GetProductsForAdminQuery(
+                CategoryId: null,
+                BrandId: null,
+                Status: null,
+                SearchTerm: null,
+                PageIndex: 1,
+                PageSize: 10,
+                Attributes: new Dictionary<string, string>
+                {
+                    ["Color"] = "Desert Titanium"
+                }));
+
+        result.Items.Should().ContainSingle()
+            .Which.Sku.Should().Be("APL-IP16PRO-256");
+        result.TotalCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Should_FilterByMultipleAttributes_And()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        PaginatedResult<AdminProductListDto> result = await sender.Send(
+            new GetProductsForAdminQuery(
+                CategoryId: null, BrandId: null, Status: null, SearchTerm: null,
+                PageIndex: 1, PageSize: 10,
+                Attributes: new Dictionary<string, string>
+                {
+                    ["Color"] = "Desert Titanium",
+                    ["Storage"] = "256 GB"
+                }));
+
+        result.Items.Should().ContainSingle()
+            .Which.Sku.Should().Be("APL-IP16PRO-256");
+    }
+
+    [Fact]
+    public async Task Should_ReturnEmpty_WhenAttributeDoesNotMatch()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        PaginatedResult<AdminProductListDto> result = await sender.Send(
+            new GetProductsForAdminQuery(
+                CategoryId: null, BrandId: null, Status: null, SearchTerm: null,
+                PageIndex: 1, PageSize: 10,
+                Attributes: new Dictionary<string, string>
+                {
+                    ["Color"] = "Nonexistent"
+                }));
+
+        result.Items.Should().BeEmpty();
+        result.TotalCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task Should_CombineAttributesWithStatusFilter()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        // Apple — Draft в test seed. Status=Draft + Color=Desert Titanium → Apple.
+        PaginatedResult<AdminProductListDto> draft = await sender.Send(
+            new GetProductsForAdminQuery(
+                CategoryId: null, BrandId: null,
+                Status: ProductStatus.Draft,
+                SearchTerm: null,
+                PageIndex: 1, PageSize: 10,
+                Attributes: new Dictionary<string, string>
+                {
+                    ["Color"] = "Desert Titanium"
+                }));
+
+        draft.Items.Should().ContainSingle()
+            .Which.Sku.Should().Be("APL-IP16PRO-256");
+
+        // Status=Active + Color=Desert Titanium → empty (Apple — Draft).
+        PaginatedResult<AdminProductListDto> active = await sender.Send(
+            new GetProductsForAdminQuery(
+                CategoryId: null, BrandId: null,
+                Status: ProductStatus.Active,
+                SearchTerm: null,
+                PageIndex: 1, PageSize: 10,
+                Attributes: new Dictionary<string, string>
+                {
+                    ["Color"] = "Desert Titanium"
+                }));
+
+        active.Items.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Should_IgnoreAttributes_WhenNull()
+    {
+        await _fixture.ResetDatabaseAsync();
+
+        await using AsyncServiceScope scope = _fixture.ServiceProvider.CreateAsyncScope();
+        ISender sender = scope.ServiceProvider.GetRequiredService<ISender>();
+
+        PaginatedResult<AdminProductListDto> result = await sender.Send(
+            new GetProductsForAdminQuery(
+                CategoryId: null, BrandId: null, Status: null, SearchTerm: null,
+                PageIndex: 1, PageSize: 10));
+
+        result.Items.Should().NotBeEmpty("без Attributes — все товары (регрессия)");
+    }
 }
