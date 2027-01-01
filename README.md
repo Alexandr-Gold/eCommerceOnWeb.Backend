@@ -200,6 +200,8 @@ Product retrieval.
 
 Product details query (public catalog — Active only).
 
+Catalog products query with filters: CategoryId, BrandId, SearchTerm (ILIKE by Name / Sku), JSONB attributes (attributes @> {"Values": {...}}::jsonb, GIN index), pagination.
+
 Admin product details (IgnoreQueryFilters — Draft/Active/Inactive/Discontinued
 and soft-deleted; includes MainImageUrl, Attributes, Dim*, ModelNumber).
 
@@ -247,6 +249,19 @@ Products (Admin):
 
 Catalog (public):
   GET /api/catalog/products                    — GetProductsWithPaginationQuery — Active only.
+    Filters:
+      ?categoryId=<guid>
+      ?brandId=<guid>
+      ?searchTerm=<string>                     — Name / Sku, ILIKE
+      ?attributes[Color]=Desert+Titanium&attributes[Storage]=256GB
+                                                — JSONB contains (@>); exact match,
+                                                  case-sensitive, values as strings;
+                                                  GIN index IX_products_attributes_gin
+      ?pageIndex=<int>&pageSize=<int>           — default 1 / 10; max 100
+    Example:
+      curl -g "https://localhost:7057/api/catalog/products?attributes[Color]=Desert+Titanium"
+    NOTE: Swagger UI renders Dictionary as additionalProp* (no attributes[]
+    prefix) — use curl with ?attributes[Key]=Value for the attributes filter.
   GET /api/catalog/products/{id}               — GetProductDetailsQuery — Active only;
                                                  Draft/Inactive/Discontinued/soft-deleted -> 404.
 
@@ -346,6 +361,7 @@ eCommerceOnWeb.Backend/
 │           │                      DiscontinueProduct, DeleteProduct)
 │           ├── Admin/Queries/    (GetProductsForAdmin, GetProductForEdit)
 │           ├── Catalog/Queries/  (GetProducts, GetProductDetails)
+│           │                      — ProductQueryableExtensions.WhereAttributesContain
 │           ├── DTOs/             (ProductAttributeDto, AdminProductEditDto, ...)
 │           ├── Errors/           (ProductErrors)
 │           ├── EventHandlers/    (ProductCreatedEventHandler)
@@ -597,8 +613,8 @@ rollback on failure, OutboxProcessor (process / retry / dead-letter),
 OutboxCleanupService (retention 7 days; pending and dead-letter not deleted).
 
 Catalog: GetProductDetails (Active only; Draft / Inactive / Discontinued /
-soft-deleted -> 404), GetProductsWithPagination (Active only, filters,
-pagination).
+soft-deleted -> 404), GetProductsWithPagination (Active only; filters —
+category, brand, searchTerm, JSONB attributes; pagination; no match -> empty).
 
 Admin: GetProductsForAdmin (all statuses, soft-deleted visible, status filter),
 GetProductForEdit (Draft / Active / soft-deleted -> 200; NotFound -> 404),
@@ -640,8 +656,13 @@ Potential development areas include:
 
 Completing PostgreSQL integration test coverage.
 
-Filtering products by Attributes (JSONB) — e.g.
-GET /api/catalog/products?attributes[Color]=Desert+Titanium&attributes[Storage]=256GB.
+Case-insensitive attribute filter — functional index on
+lower(attributes -> 'Values' ->> 'Color'); currently exact match, case-sensitive.
+
+Range / comparison operators for numeric attributes (>, >=, <, <=) — separate
+query parameter (currently exact match only).
+
+OR semantics for attributes — currently AND (attributes @> contains all keys).
 
 Product variants — multiple Color / Storage / Processor as separate SKU
 products, all Active (DNS-style model). ProductSeeder — multiple variants
@@ -671,8 +692,9 @@ The project is under active development.
 
 The current implementation focuses on the Product aggregate,
 application-layer use cases (including Admin API for categories, brands,
-products, and lifecycle commands), PostgreSQL persistence, database integrity,
-reliable domain event delivery via transactional outbox, and automated testing.
+products, lifecycle commands, and catalog JSONB attribute filtering),
+PostgreSQL persistence, database integrity, reliable domain event delivery
+via transactional outbox, and automated testing.
 
 Development seed (Category, Brand, Product, Image) runs only in Development
 via ECommerceDbContextSeed.SeedDemoDataAsync; Production relies on Admin API
